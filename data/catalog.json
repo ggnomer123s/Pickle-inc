@@ -1,0 +1,637 @@
+{
+  "crops": {
+    "garden": {
+      "name": [
+        "Обычный",
+        "Garden cucumber"
+      ],
+      "seconds": 30,
+      "yield": 3,
+      "seed": 5,
+      "value": 8,
+      "level": 1,
+      "color": "659648"
+    },
+    "gherkin": {
+      "name": [
+        "Корнишон",
+        "Gherkin"
+      ],
+      "seconds": 60,
+      "yield": 4,
+      "seed": 9,
+      "value": 11,
+      "level": 2,
+      "color": "407847"
+    },
+    "long": {
+      "name": [
+        "Китайский",
+        "Long cucumber"
+      ],
+      "seconds": 180,
+      "yield": 5,
+      "seed": 16,
+      "value": 17,
+      "level": 3,
+      "color": "245b40"
+    },
+    "white": {
+      "name": [
+        "Белый",
+        "White cucumber"
+      ],
+      "seconds": 300,
+      "yield": 5,
+      "seed": 24,
+      "value": 23,
+      "level": 4,
+      "color": "e5e5b9"
+    },
+    "lemon_crop": {
+      "name": [
+        "Лимонный",
+        "Lemon cucumber"
+      ],
+      "seconds": 420,
+      "yield": 5,
+      "seed": 34,
+      "value": 29,
+      "level": 5,
+      "color": "dfc25a"
+    },
+    "fire": {
+      "name": [
+        "Огненный",
+        "Fire cucumber"
+      ],
+      "seconds": 600,
+      "yield": 6,
+      "seed": 45,
+      "value": 38,
+      "level": 6,
+      "color": "df7646"
+    },
+    "crystal": {
+      "name": [
+        "Кристальный",
+        "Crystal cucumber"
+      ],
+      "seconds": 1200,
+      "yield": 6,
+      "seed": 60,
+      "value": 60,
+      "level": 7,
+      "color": "86bcb9"
+    },
+    "gold": {
+      "name": [
+        "Золотой",
+        "Golden cucumber"
+      ],
+      "seconds": 1800,
+      "yield": 6,
+      "seed": 90,
+      "value": 90,
+      "level": 8,
+      "color": "dfa936"
+    },
+    "space": {
+      "name": [
+        "Космический",
+        "Cosmic cucumber"
+      ],
+      "seconds": 2700,
+      "yield": 7,
+      "seed": 110,
+      "value": 120,
+      "level": 9,
+      "color": "8b76ae"
+    },
+    "mythic": {
+      "name": [
+        "Мутировавший",
+        "Mythic cucumber"
+      ],
+      "seconds": 3600,
+      "yield": 8,
+      "seed": 150,
+      "value": 150,
+      "level": 10,
+      "color": "bc77a9"
+    }
+  },
+  "ingredients": {
+    "water": {
+      "name": [
+        "Вода",
+        "Water"
+      ],
+      "price": 1
+    },
+    "salt": {
+      "name": [
+        "Соль",
+        "Salt"
+      ],
+      "price": 2
+    },
+    "sugar": {
+      "name": [
+        "Сахар",
+        "Sugar"
+      ],
+      "price": 3
+    },
+    "vinegar": {
+      "name": [
+        "Уксус",
+        "Vinegar"
+      ],
+      "price": 3
+    },
+    "garlic": {
+      "name": [
+        "Чеснок",
+        "Garlic"
+      ],
+      "price": 4
+    },
+    "dill": {
+      "name": [
+        "Укроп",
+        "Dill"
+      ],
+      "price": 3
+    },
+    "pepper": {
+      "name": [
+        "Чёрный перец",
+        "Black pepper"
+      ],
+      "price": 4
+    },
+    "chili": {
+      "name": [
+        "Острый перец",
+        "Chili"
+      ],
+      "price": 5
+    },
+    "bay": {
+      "name": [
+        "Лавровый лист",
+        "Bay leaf"
+      ],
+      "price": 4
+    },
+    "mustard": {
+      "name": [
+        "Горчица",
+        "Mustard"
+      ],
+      "price": 5
+    },
+    "honey": {
+      "name": [
+        "Мёд",
+        "Honey"
+      ],
+      "price": 6
+    },
+    "lemon": {
+      "name": [
+        "Лимон",
+        "Lemon"
+      ],
+      "price": 5
+    }
+  },
+  "recipes": {
+    "classic": {
+      "name": [
+        "Классические",
+        "Classic pickles"
+      ],
+      "mix": [
+        "water",
+        "salt"
+      ],
+      "bonus": 4,
+      "factor": 1.8
+    },
+    "light": {
+      "name": [
+        "Малосольные",
+        "Quick pickles"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "dill"
+      ],
+      "bonus": 7,
+      "factor": 2.0
+    },
+    "garlic": {
+      "name": [
+        "Чесночные",
+        "Garlic pickles"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "garlic"
+      ],
+      "bonus": 8,
+      "factor": 2.2
+    },
+    "hot": {
+      "name": [
+        "Острые",
+        "Spicy pickles"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "chili"
+      ],
+      "bonus": 8,
+      "factor": 2.2
+    },
+    "sweet": {
+      "name": [
+        "Сладкие",
+        "Sweet pickles"
+      ],
+      "mix": [
+        "water",
+        "vinegar",
+        "sugar"
+      ],
+      "bonus": 10,
+      "factor": 2.3
+    },
+    "honey": {
+      "name": [
+        "Медовые",
+        "Honey pickles"
+      ],
+      "mix": [
+        "water",
+        "vinegar",
+        "honey"
+      ],
+      "bonus": 11,
+      "factor": 2.4
+    },
+    "mustard": {
+      "name": [
+        "Горчичные",
+        "Mustard pickles"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "mustard"
+      ],
+      "bonus": 10,
+      "factor": 2.3
+    },
+    "asian": {
+      "name": [
+        "По-азиатски",
+        "Asian-style pickles"
+      ],
+      "mix": [
+        "water",
+        "vinegar",
+        "chili",
+        "garlic"
+      ],
+      "bonus": 13,
+      "factor": 2.6
+    },
+    "royal": {
+      "name": [
+        "Королевские",
+        "Royal pickles"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "bay",
+        "pepper",
+        "lemon"
+      ],
+      "bonus": 16,
+      "factor": 3.0
+    },
+    "gold": {
+      "name": [
+        "Золотой деликатес",
+        "Golden delicacy"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "honey"
+      ],
+      "crop": "gold",
+      "bonus": 20,
+      "factor": 3.6
+    },
+    "space": {
+      "name": [
+        "Космические соления",
+        "Cosmic pickles"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "lemon"
+      ],
+      "crop": "space",
+      "bonus": 23,
+      "factor": 4.0
+    },
+    "wild": {
+      "name": [
+        "Эксперимент",
+        "Experiment"
+      ],
+      "mix": [],
+      "bonus": -24,
+      "factor": 1.0
+    }
+  },
+  "vessels": {
+    "jar": {
+      "name": [
+        "Обычная банка",
+        "Glass jar"
+      ],
+      "capacity": 3,
+      "seconds": 25,
+      "bonus": 0,
+      "level": 1,
+      "cost": 0
+    },
+    "large": {
+      "name": [
+        "Большая банка",
+        "Large jar"
+      ],
+      "capacity": 5,
+      "seconds": 40,
+      "bonus": 5,
+      "level": 2,
+      "cost": 80
+    },
+    "barrel": {
+      "name": [
+        "Дубовая бочка",
+        "Oak barrel"
+      ],
+      "capacity": 8,
+      "seconds": 80,
+      "bonus": 10,
+      "level": 4,
+      "cost": 170
+    }
+  },
+  "mutations": {
+    "giant": {
+      "name": [
+        "Гигантский",
+        "Giant"
+      ],
+      "factor": 2.2,
+      "color": "447339"
+    },
+    "golden": {
+      "name": [
+        "Золотистый",
+        "Gilded"
+      ],
+      "factor": 3.8,
+      "color": "dbab45"
+    },
+    "ghost": {
+      "name": [
+        "Призрачный",
+        "Ghost"
+      ],
+      "factor": 3.2,
+      "color": "b2d1cb"
+    }
+  },
+  "buyers": {
+    "neighbor": {
+      "name": [
+        "Нина · соседка",
+        "Nina · Neighbor"
+      ],
+      "factor": 1.28,
+      "minimum": 0,
+      "patience": 3,
+      "level": 1
+    },
+    "chef": {
+      "name": [
+        "Лев · повар",
+        "Leo · Chef"
+      ],
+      "factor": 1.56,
+      "minimum": 60,
+      "patience": 2,
+      "level": 2
+    },
+    "collector": {
+      "name": [
+        "Ада · коллекционер",
+        "Ada · Collector"
+      ],
+      "factor": 3.5,
+      "minimum": 0,
+      "patience": 2,
+      "level": 3
+    }
+  },
+  "events": {
+    "sun": {
+      "name": [
+        "Солнечная погода",
+        "Sunny weather"
+      ],
+      "seconds": 150
+    },
+    "festival": {
+      "name": [
+        "Фестиваль солений",
+        "Pickle festival"
+      ],
+      "seconds": 160
+    },
+    "sale": {
+      "name": [
+        "Скидки поставщиков",
+        "Supplier discount"
+      ],
+      "seconds": 150
+    },
+    "mutation": {
+      "name": [
+        "День мутаций",
+        "Mutation day"
+      ],
+      "seconds": 150
+    }
+  },
+  "buffs": {
+    "growth": {
+      "name": [
+        "Ускоренный рост",
+        "Rapid growth"
+      ],
+      "description": [
+        "Рост на 50% быстрее",
+        "50% faster growth"
+      ],
+      "seconds": 600,
+      "price": 38
+    },
+    "yield": {
+      "name": [
+        "Плодородная почва",
+        "Rich soil"
+      ],
+      "description": [
+        "На 25% больше урожая",
+        "25% more harvest"
+      ],
+      "seconds": 900,
+      "price": 38
+    },
+    "water": {
+      "name": [
+        "Идеальный полив",
+        "Perfect watering"
+      ],
+      "description": [
+        "+15 к качеству политого урожая",
+        "+15 quality for watered crops"
+      ],
+      "seconds": 600,
+      "price": 30
+    },
+    "mutation": {
+      "name": [
+        "Генетический всплеск",
+        "Genetic surge"
+      ],
+      "description": [
+        "Двойной шанс мутации",
+        "Double mutation chance"
+      ],
+      "seconds": 300,
+      "price": 45
+    },
+    "brine": {
+      "name": [
+        "Быстрая засолка",
+        "Quick brine"
+      ],
+      "description": [
+        "Засолка на 50% быстрее",
+        "50% faster brining"
+      ],
+      "seconds": 600,
+      "price": 40
+    },
+    "quality": {
+      "name": [
+        "Мастер маринования",
+        "Master pickler"
+      ],
+      "description": [
+        "+15 к качеству новой партии",
+        "+15 quality for new batches"
+      ],
+      "seconds": 900,
+      "price": 42
+    },
+    "market": {
+      "name": [
+        "Рыночный ажиотаж",
+        "Market buzz"
+      ],
+      "description": [
+        "+25% к оценке товара",
+        "25% higher product value"
+      ],
+      "seconds": 600,
+      "price": 42
+    },
+    "patience": {
+      "name": [
+        "Красноречие",
+        "Silver tongue"
+      ],
+      "description": [
+        "+2 к терпению новых покупателей",
+        "New buyers have +2 patience"
+      ],
+      "seconds": 900,
+      "price": 28
+    },
+    "luck": {
+      "name": [
+        "Удачный день",
+        "Lucky day"
+      ],
+      "description": [
+        "Выше шанс встретить коллекционера",
+        "Better chance to meet a collector"
+      ],
+      "seconds": 600,
+      "price": 35
+    },
+    "discount": {
+      "name": [
+        "Выгодные поставки",
+        "Supplier deal"
+      ],
+      "description": [
+        "Скидка 20% в магазине",
+        "20% store discount"
+      ],
+      "seconds": 300,
+      "price": 22
+    },
+    "premium": {
+      "name": [
+        "Премиальный урожай",
+        "Premium harvest"
+      ],
+      "description": [
+        "+25% к цене свежих огурцов",
+        "25% higher fresh cucumber value"
+      ],
+      "seconds": 600,
+      "price": 30
+    },
+    "bulk": {
+      "name": [
+        "Оптовый спрос",
+        "Bulk demand"
+      ],
+      "description": [
+        "Чаще приходят за большой партией",
+        "Buyers often request a larger lot"
+      ],
+      "seconds": 900,
+      "price": 28
+    }
+  }
+}
