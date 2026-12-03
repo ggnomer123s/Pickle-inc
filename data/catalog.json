@@ -119,6 +119,56 @@
       "value": 150,
       "level": 10,
       "color": "bc77a9"
+    },
+    "mint": {
+      "name": [
+        "Мятный",
+        "Mint cucumber"
+      ],
+      "seconds": 480,
+      "yield": 6,
+      "seed": 38,
+      "value": 34,
+      "level": 6,
+      "color": "64ac92"
+    },
+    "amber": {
+      "name": [
+        "Янтарный",
+        "Amber cucumber"
+      ],
+      "seconds": 800,
+      "yield": 7,
+      "seed": 54,
+      "value": 52,
+      "level": 7,
+      "color": "c78d42"
+    },
+    "dusk": {
+      "name": [
+        "Сумеречный",
+        "Dusk cucumber"
+      ],
+      "seconds": 1400,
+      "yield": 7,
+      "seed": 70,
+      "value": 72,
+      "level": 8,
+      "color": "66679b"
+    },
+    "purple": {
+      "name": [
+        "Полуночный огурец",
+        "Midnight cucumber"
+      ],
+      "seconds": 960,
+      "yield": 5,
+      "seed": 125,
+      "value": 240,
+      "level": 1,
+      "color": "9c56cd",
+      "secret": true,
+      "rarity": "Secret"
     }
   },
   "ingredients": {
@@ -205,6 +255,35 @@
         "Lemon"
       ],
       "price": 5
+    },
+    "juniper": {
+      "name": [
+        "Можжевельник",
+        "Juniper"
+      ],
+      "price": 12
+    },
+    "rose": {
+      "name": [
+        "Лепестки розы",
+        "Rose petals"
+      ],
+      "price": 15
+    },
+    "ginger": {
+      "name": [
+        "Имбирь",
+        "Ginger"
+      ],
+      "price": 11
+    },
+    "moon_salt": {
+      "name": [
+        "Лунная соль",
+        "Moon salt"
+      ],
+      "price": 35,
+      "secret": true
     }
   },
   "recipes": {
@@ -363,6 +442,109 @@
       "mix": [],
       "bonus": -24,
       "factor": 1.0
+    },
+    "forest": {
+      "name": [
+        "Лесной настой",
+        "Forest infusion"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "juniper",
+        "dill"
+      ],
+      "bonus": 10,
+      "factor": 2.5
+    },
+    "rose": {
+      "name": [
+        "Розовый рассол",
+        "Rose brine"
+      ],
+      "mix": [
+        "water",
+        "rose",
+        "honey",
+        "vinegar"
+      ],
+      "bonus": 13,
+      "factor": 2.7
+    },
+    "ginger": {
+      "name": [
+        "Имбирное тепло",
+        "Ginger warmth"
+      ],
+      "mix": [
+        "water",
+        "ginger",
+        "vinegar",
+        "sugar"
+      ],
+      "bonus": 12,
+      "factor": 2.5
+    },
+    "whisper": {
+      "name": [
+        "Шёпот из кладовой",
+        "Pantry whisper"
+      ],
+      "mix": [
+        "water",
+        "salt",
+        "garlic",
+        "dill"
+      ],
+      "bonus": 18,
+      "factor": 2.9,
+      "secret": true
+    },
+    "gold_tea": {
+      "name": [
+        "Золото в чае",
+        "Gold in tea"
+      ],
+      "mix": [
+        "water",
+        "honey",
+        "lemon",
+        "ginger"
+      ],
+      "bonus": 17,
+      "factor": 3.0,
+      "crop": "gold",
+      "secret": true
+    },
+    "aurora": {
+      "name": [
+        "Фиолетовый рассол",
+        "Violet brine"
+      ],
+      "mix": [
+        "water",
+        "moon_salt"
+      ],
+      "bonus": 24,
+      "factor": 4.4,
+      "crop": "purple",
+      "secret": true
+    },
+    "nightfall": {
+      "name": [
+        "Ночная заря",
+        "Nightfall"
+      ],
+      "mix": [
+        "water",
+        "moon_salt",
+        "rose",
+        "honey"
+      ],
+      "bonus": 28,
+      "factor": 5.5,
+      "crop": "purple",
+      "secret": true
     }
   },
   "vessels": {
@@ -398,6 +580,17 @@
       "bonus": 10,
       "level": 4,
       "cost": 170
+    },
+    "stone": {
+      "name": [
+        "Каменный чан",
+        "Stone crock"
+      ],
+      "capacity": 12,
+      "seconds": 120,
+      "bonus": 13,
+      "level": 6,
+      "cost": 390
     }
   },
   "mutations": {
@@ -424,6 +617,26 @@
       ],
       "factor": 3.2,
       "color": "b2d1cb"
+    },
+    "starlit": {
+      "name": [
+        "Звёздный сплав",
+        "Starlit"
+      ],
+      "factor": 4.8,
+      "color": "cf9aff",
+      "crop": "purple",
+      "secret": true
+    },
+    "echo": {
+      "name": [
+        "Двойная тень",
+        "Double shade"
+      ],
+      "factor": 5.5,
+      "color": "66419c",
+      "crop": "purple",
+      "secret": true
     }
   },
   "buyers": {
@@ -456,6 +669,28 @@
       "minimum": 0,
       "patience": 2,
       "level": 3
+    },
+    "archivist": {
+      "name": [
+        "Архивариус",
+        "The archivist"
+      ],
+      "factor": 1.8,
+      "minimum": 0,
+      "patience": 4,
+      "level": 1,
+      "secret": true
+    },
+    "violet": {
+      "name": [
+        "Фиолетовый коллекционер",
+        "The Violet Collector"
+      ],
+      "factor": 2.9,
+      "minimum": 0,
+      "patience": 5,
+      "level": 1,
+      "secret": true
     }
   },
   "events": {
@@ -486,6 +721,14 @@
         "Mutation day"
       ],
       "seconds": 150
+    },
+    "moon": {
+      "name": [
+        "Зацвела ночь",
+        "Night in bloom"
+      ],
+      "seconds": 240,
+      "secret": true
     }
   },
   "buffs": {
@@ -632,6 +875,248 @@
       ],
       "seconds": 900,
       "price": 28
+    }
+  },
+  "secrets": {
+    "lantern": {
+      "name": [
+        "Ночной сторож",
+        "Night watch"
+      ],
+      "hint": [
+        "У старого фонаря долгий сон.",
+        "The old lantern sleeps soundly."
+      ]
+    },
+    "whisper": {
+      "name": [
+        "Шёпот кладовой",
+        "Pantry whisper"
+      ],
+      "hint": [
+        "Некоторые привычные пряности любят общество.",
+        "Familiar spices sometimes like company."
+      ]
+    },
+    "message": {
+      "name": [
+        "Письмо без подписи",
+        "Unsigned letter"
+      ],
+      "hint": [
+        "Не все ищут товар ради вкуса.",
+        "Flavor is not what every visitor seeks."
+      ]
+    },
+    "woken": {
+      "name": [
+        "Сад после сумерек",
+        "Garden after dusk"
+      ],
+      "hint": [
+        "Свет замечает тех, кто внимателен.",
+        "The light notices those who pay attention."
+      ]
+    },
+    "purple": {
+      "name": [
+        "Фиолетовая легенда",
+        "Violet legend"
+      ],
+      "hint": [
+        "Зёрнышко может помнить целую ночь.",
+        "A seed can remember a whole night."
+      ]
+    },
+    "aurora": {
+      "name": [
+        "Банка сумерек",
+        "Jar of dusk"
+      ],
+      "hint": [
+        "Мягкий свет умеет растворяться.",
+        "Soft light can dissolve."
+      ]
+    },
+    "nightfall": {
+      "name": [
+        "Заря наоборот",
+        "Reversed dawn"
+      ],
+      "hint": [
+        "Ночь любит сладкие лепестки.",
+        "Night favors sweet petals."
+      ]
+    },
+    "violet_visit": {
+      "name": [
+        "Гость в бархате",
+        "Visitor in velvet"
+      ],
+      "hint": [
+        "Иногда цвет важнее цены.",
+        "Sometimes color matters more than price."
+      ]
+    },
+    "violet_sale": {
+      "name": [
+        "Сделка при луне",
+        "Moonlit deal"
+      ],
+      "hint": [
+        "Монеты звенят и после заката.",
+        "Coins still ring after sunset."
+      ]
+    },
+    "starlit": {
+      "name": [
+        "Звёзды под кожурой",
+        "Stars beneath the skin"
+      ],
+      "hint": [
+        "Редкий сорт тоже меняется.",
+        "Even very rare crops can change."
+      ]
+    },
+    "echo": {
+      "name": [
+        "Тень тени",
+        "Shadow of a shadow"
+      ],
+      "hint": [
+        "После заката тень бывает длиннее.",
+        "After sunset, shadows grow longer."
+      ]
+    },
+    "full_patch": {
+      "name": [
+        "Сплошная зелень",
+        "All green"
+      ],
+      "hint": [
+        "Земля не любит пустовать.",
+        "The soil dislikes empty space."
+      ]
+    },
+    "dry_harvest": {
+      "name": [
+        "Забытый дождь",
+        "Forgotten rain"
+      ],
+      "hint": [
+        "Иногда лейку можно забыть.",
+        "Even a watering can takes a day off."
+      ]
+    },
+    "great_harvest": {
+      "name": [
+        "Урожай на всех",
+        "Harvest for all"
+      ],
+      "hint": [
+        "Полная корзина тяжелее обещаний.",
+        "A full basket outweighs a promise."
+      ]
+    },
+    "wild": {
+      "name": [
+        "Не по рецепту",
+        "Off recipe"
+      ],
+      "hint": [
+        "У каждого опыта свой вкус.",
+        "Every experiment has a flavor."
+      ]
+    },
+    "perfect_jar": {
+      "name": [
+        "Тихий мастер",
+        "Quiet expert"
+      ],
+      "hint": [
+        "Некоторые банки близки к совершенству.",
+        "Some jars come close to perfection."
+      ]
+    },
+    "forest": {
+      "name": [
+        "Запах леса",
+        "Scent of the woods"
+      ],
+      "hint": [
+        "В кладовую иногда заглядывает лес.",
+        "The pantry sometimes smells like the woods."
+      ]
+    },
+    "gold_tea": {
+      "name": [
+        "Дорогой чаёк",
+        "Expensive tea"
+      ],
+      "hint": [
+        "Чай бывает совсем не того цвета.",
+        "Tea can be an unexpected color."
+      ]
+    },
+    "counter": {
+      "name": [
+        "Цена с характером",
+        "A price with character"
+      ],
+      "hint": [
+        "Торг интереснее с дружелюбным спором.",
+        "Haggling is better with a friendly argument."
+      ]
+    },
+    "night_mode": {
+      "name": [
+        "Окна погасли",
+        "Lights out"
+      ],
+      "hint": [
+        "Темноту можно включить.",
+        "Darkness can be switched on."
+      ]
+    },
+    "nature": {
+      "name": [
+        "Рынок слышит лес",
+        "The market hears the forest"
+      ],
+      "hint": [
+        "Звуки меняют знакомые места.",
+        "Sound changes familiar places."
+      ]
+    },
+    "greenhouse": {
+      "name": [
+        "Стеклянное небо",
+        "Glass sky"
+      ],
+      "hint": [
+        "Не каждое небо под открытым небом.",
+        "Not every sky is open to the air."
+      ]
+    },
+    "long_game": {
+      "name": [
+        "Длинный сезон",
+        "Long season"
+      ],
+      "hint": [
+        "На ферме есть куда расти.",
+        "There is always room to grow."
+      ]
+    },
+    "rain": {
+      "name": [
+        "Семена слушают дождь",
+        "Seeds listen to rain"
+      ],
+      "hint": [
+        "Не всякий дождь приходит с облаками.",
+        "Not every shower comes from clouds."
+      ]
     }
   }
 }

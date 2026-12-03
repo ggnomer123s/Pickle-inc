@@ -33,21 +33,21 @@ godot --headless --path . --quit-after 45
 
 ## Android
 
-Тестовая сборка 0.2 называется `build/PickleInc-0.2.apk`. В чате Codex скачайте
+Тестовая сборка 0.3 называется `build/PickleInc-0.3.apk`. В чате Codex скачайте
 APK по ссылке из отчёта и откройте его на телефоне. Если Android попросит
 разрешить установку из этого источника, разрешение выдаётся приложению,
 из которого вы открываете APK. В APK заявлено только стандартное разрешение `VIBRATE` для отключаемого тактильного отклика.
 При включённой отладке по USB можно установить приложение через ADB:
 
 ```sh
-adb install -r build/PickleInc-0.2.apk
+adb install -r build/PickleInc-0.3.apk
 ```
 
 Пресет `Android` собирает подписанный debug APK для `arm64-v8a` с пакетом
 `com.pickleinc.game`, минимальным API 24 и целевым API 36. Включены книжная
 ориентация, адаптивная иконка и масштабирование интерфейса под пропорции окна.
-Приложение работает офлайн. 0.2 подписана тем же debug-ключом, что и 0.1,
-и устанавливается поверх неё с сохранением прогресса. Ключ хранится вне Git.
+Приложение работает офлайн. 0.3 подписана тем же debug-ключом, что и 0.2.
+Сохранения предыдущих сборок читаются в 0.3. Ключ хранится вне Git.
 
 ### Повторная сборка
 
@@ -61,12 +61,12 @@ Android SDK и debug-ключу. Пресет использует встрое�
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script tests/game_test.gd
 mkdir -p build
-godot --headless --path . --export-debug Android build/PickleInc-0.2.apk
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose build/PickleInc-0.2.apk
-"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 build/PickleInc-0.2.apk
-"$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging build/PickleInc-0.2.apk
-"$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions build/PickleInc-0.2.apk
-sha256sum build/PickleInc-0.2.apk
+godot --headless --path . --export-debug Android build/PickleInc-0.3.apk
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose build/PickleInc-0.3.apk
+"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 build/PickleInc-0.3.apk
+"$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging build/PickleInc-0.3.apk
+"$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions build/PickleInc-0.3.apk
+sha256sum build/PickleInc-0.3.apk
 ```
 
 На Samsung Galaxy S26 Ultra проверьте установку, запуск с домашнего экрана,
@@ -79,6 +79,21 @@ sha256sum build/PickleInc-0.2.apk
 молнией открывает окно усилений, а активные таймеры видны над содержимым
 вкладки. Повторное применение продлевает время максимум до двух базовых
 длительностей. Разные эффекты могут работать одновременно.
+
+## Purple Secrets
+
+Выберите пакет семян в панели фермы. Одно нажатие на пустую грядку
+сажает активный сорт. Чтобы засеять ряд, задержите палец на грядке и
+проведите по соседним до отпускания. Обычный быстрый свайп прокручивает
+экран. В режиме «Выбор» можно отметить несколько грядок и посадить
+семена одной кнопкой. Автосеялка открывается на 6-м уровне и использует
+семена из запасов после сбора урожая.
+
+В разделе «Тайны» коллекции остаются подсказки к некоторым открытиям.
+В меню звука есть отдельные регуляторы музыки, окружения, действий и
+интерфейса, а также общая громкость. Аудио оригинальное, без внешних
+записей. Его можно воспроизвести из исходного генератора
+`python3 tools/render_audio.py` при наличии FFmpeg с libvorbis.
 
 История изменений в [CHANGELOG.md](CHANGELOG.md). Полное задание в
 [GAME_DESIGN.md](GAME_DESIGN.md). Реализованный объём и

@@ -94,8 +94,7 @@ func run() -> void:
 	screen.game = Game.new(path,2000,19)
 	screen.game.changed.connect(screen.render)
 	screen.switch_tab(0)
-	check(press(screen.content,"Посадить"),"Farm plant button opens seed selection")
-	check(press(screen.modal,"Обычный · 10") and screen.game.state.tutorial == 1,"Planting advances tutorial")
+	check(press(screen.content,"Посадить") and screen.game.state.tutorial == 1 and not is_instance_valid(screen.modal),"Active seed plants in one tap and advances tutorial")
 	check(press(screen.content,"Обычный"),"Growing bed opens care panel")
 	check(press(screen.modal,"Полить") and screen.game.state.beds[0].watered and screen.game.state.tutorial == 2,"Water through UI")
 	screen.game.advance(2021)
@@ -127,6 +126,8 @@ func run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path+ending))
 	check_buffs()
 	check_old_save()
+	check_purple_story()
+	await check_planting_gesture()
 	await check_mobile_layout()
 	print("%d checks, %d failures" % [checks,failures])
 	quit(0 if failures == 0 else 1)
@@ -277,3 +278,96 @@ func check_old_save() -> void:
 	check(updated.state.coins == 837 and updated.state.beds[1].crop == "garden" and updated.state.settings.dark,"0.1 progress and settings survive upgrade")
 	check(updated.state.tutorial == 6 and updated.state.buffs.is_empty() and updated.state.settings.haptics,"Missing 0.2 fields get safe defaults for an existing player")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func check_purple_story() -> void:
+	var g := Game.new(path,10000,47)
+	var s := g.state
+	check(g.catalog.group("secrets").size() >= 20 and s.diamonds == 0,"At least twenty hidden discoveries, no starter rewards")
+	check(not g.buy("seeds","purple") and not g.buy("ingredients","moon_salt"),"Secret goods unavailable before discovery")
+	check(g.Secrets.lantern(s,g.now) == "hint" and g.Secrets.lantern(s,g.now) == "hint","Early clue is repeatable and does not grant items")
+	g.Secrets.lantern(s,g.now)
+	var first_diamonds: int = s.diamonds
+	g.Secrets.lantern(s,g.now)
+	check(first_diamonds == 1 and int(s.diamonds) == first_diamonds,"Lantern easter egg is awarded once")
+	g.I.add(s,"crops","garden",3,80)
+	var normal := g.I.find(s,"crops","garden")
+	check(g.Kitchen.start(s,g.catalog,int(normal.uid),2,["water","dill","garlic","salt"],"jar",false,g.now),"Hidden recipe can be found through play")
+	g.advance(10030)
+	check(g.Kitchen.collect(s,0,g.now,g.catalog) and g.Secrets.story(s) == 1,"Collecting hidden recipe advances the story")
+	var jar := g.I.find(s,"recipes","whisper")
+	check(g.Market.find_buyer(s,g.catalog,jar,1,g.level(),g.rng,g.now) and s.buyer.type == "archivist","Story visitor deterministic with qualifying jar")
+	check(g.Market.sell(s,g.now) and g.Secrets.story(s) == 2,"Completing the visitor's trade grants next clue")
+	var capacity: int = s.capacity
+	s.capacity = g.I.count(s)+2
+	check(g.Secrets.lantern(s,g.now) == "space" and g.Secrets.story(s) == 2,"Full storage cannot lose either story item")
+	s.capacity = capacity
+	check(g.Secrets.lantern(s,g.now) == "gift" and not g.I.find(s,"ingredients","moon_salt").is_empty(),"Lantern awards unique ingredient and starter seed")
+	check(g.Secrets.lantern(s,g.now) == "lit" and int(g.I.find(s,"seeds","purple").qty) == 1,"Story gift cannot be claimed twice")
+	check(g.Farm.plant(s,g.catalog,0,"purple",g.now),"Starter secret seed can be planted")
+	g.persist()
+	g = Game.new(path,11000,47)
+	s = g.state
+	check(g.Secrets.story(s) == 3 and s.beds[0].crop == "purple","Story, seed and deadlines survive reopening")
+	check(g.Farm.harvest(s,g.catalog,g.rng,0,g.now) and g.Secrets.story(s) == 4,"First violet harvest unlocks collection, theme and shop")
+	check(g.available("seeds","purple") and g.buy("seeds","purple"),"Purple farming is repeatable after the story unlock")
+	g.I.add(s,"crops","purple",3,90)
+	var violet := g.I.find(s,"crops","purple")
+	violet.locked = false
+	check(g.Kitchen.start(s,g.catalog,int(violet.uid),2,["water","moon_salt"],"jar",false,g.now),"Purple brine requires the secret variety")
+	g.advance(11030)
+	check(g.Kitchen.collect(s,0,g.now,g.catalog) and s.discoveries.has("secrets/aurora"),"Purple brine has its own discovery")
+	jar = g.I.find(s,"recipes","aurora")
+	check(g.Market.find_buyer(s,g.catalog,jar,1,g.level(),g.rng,g.now) and s.buyer.type == "violet","Violet Collector buys purple stock")
+	check(g.Market.sell(s,g.now) and s.discoveries.has("secrets/violet_sale"),"Violet Collector trade records an achievement")
+	s.xp = 400
+	s.coins = 2000
+	check(g.buy("planter") and g.buy("greenhouse"),"High-level farm can buy greenhouse and auto planter")
+	s.auto_seed = "garden"
+	check(g.Farm.plant(s,g.catalog,0,"garden",g.now),"Plant a test bed before enabling automatic replant")
+	g.advance(11070)
+	check(g.Farm.harvest(s,g.catalog,g.rng,0,g.now) and s.beds[0].crop == "garden" and int(s.beds[0].start) == g.now,"Planter consumes a real seed and replants freed bed")
+	remove_save()
+
+func remove_save() -> void:
+	for suffix: String in ["",".bak"]:
+		if FileAccess.file_exists(path+suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+
+func check_planting_gesture() -> void:
+	var screen: Control = Main.instantiate()
+	screen.game = Game.new(path,13000,41)
+	screen.game.state.tutorial = 6
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var gesture: Node = screen.content.find_children("*","Node",true,false).filter(func(n: Node) -> bool: return n.get_script() == preload("res://scripts/ui/bed_gesture.gd")).front()
+	var pane: ScrollContainer = screen.scroller
+	pane.scroll_vertical = 280
+	await process_frame
+	var first: Vector2 = gesture.targets[0].get_global_rect().get_center()
+	var next: Vector2 = gesture.targets[1].get_global_rect().get_center()
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = first
+	gesture._input(touch)
+	var drag := InputEventScreenDrag.new()
+	drag.position = first - Vector2(0,40)
+	gesture._input(drag)
+	touch.pressed = false
+	gesture._input(touch)
+	check(screen.game.state.beds[0].is_empty(),"Vertical movement before hold never consumes seeds")
+	touch.pressed = true
+	gesture._input(touch)
+	gesture._process(0.4)
+	drag.position = next
+	gesture._input(drag)
+	touch.pressed = false
+	touch.position = next
+	gesture._input(touch)
+	await process_frame
+	check(not screen.game.state.beds[0].is_empty() and not screen.game.state.beds[1].is_empty(),"Hold then sweep plants each crossed bed")
+	check(int(screen.game.I.find(screen.game.state,"seeds","garden").qty) == 8,"Sweep consumes one seed per unique bed")
+	screen.queue_free()
+	await process_frame
+	remove_save()

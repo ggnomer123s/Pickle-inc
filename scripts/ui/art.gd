@@ -24,6 +24,9 @@ func _draw() -> void:
 		"jar": jar()
 		"barrel": barrel()
 		"ingredient": ingredient()
+		"seed": packet()
+		"greenhouse": greenhouse(Vector2.ZERO)
+		"tool": tool()
 		"buyer": buyer()
 		_: pickle(Vector2.ZERO,0.25,1.4)
 
@@ -39,6 +42,7 @@ func landscape() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(-69,-12),Vector2(-23,-48),Vector2(24,-12)]),Color("#a45743"))
 	draw_rect(Rect2(-32,8,18,35),Color("#865943"))
 	draw_rect(Rect2(-4,0,10,14),Color("#f6ead3"))
+	if variant == "greenhouse": greenhouse(Vector2(83,22))
 	for center: Vector2 in [Vector2(-119,22),Vector2(56,20),Vector2(165,21),Vector2(190,34)]:
 		draw_rect(Rect2(center + Vector2(-2,0),Vector2(4,23)),Color("#8e694a"))
 		draw_circle(center,14,Color("#53794d"))
@@ -80,18 +84,39 @@ func bed() -> void:
 			draw_circle(Vector2(x+7,9),2.4,Color("#86a9a4"))
 
 func pickle(position: Vector2, angle: float, factor: float) -> void:
+	var span := float({"garden":15,"gherkin":10,"long":22,"white":16,"lemon_crop":10,"fire":17,"crystal":16,"gold":17,"space":19,"mythic":12,"mint":13,"amber":15,"dusk":18,"purple":18}.get(variant,15))*factor
+	var radius := (7.5 if variant in ["lemon_crop","purple"] else 5.8)*factor
+	if variant == "purple":
+		for index: int in range(4,0,-1):
+			draw_circle(position,float(15+index*4)*factor,Color(0.72,0.36,0.85,0.025*index))
 	var axis := Vector2.from_angle(angle)
-	draw_line(position-axis*13*factor,position+axis*13*factor,tint,11*factor,true)
-	draw_circle(position-axis*13*factor,5.5*factor,tint)
-	draw_circle(position+axis*13*factor,5.5*factor,tint)
-	for offset: float in [-9.0,0.0,8.0]:
-		draw_circle(position+axis*offset*factor+axis.orthogonal()*2*factor,1.4*factor,Color("#d0dd96"))
+	var perpendicular := axis.orthogonal()
+	var left := position-axis*span
+	var right := position+axis*span
+	var shadow := tint.darkened(0.27)
+	draw_line(left,right,shadow,2.0*radius,true)
+	draw_circle(left,radius,shadow)
+	draw_circle(right,radius,shadow)
+	draw_line(left-perpendicular*factor,right-perpendicular*factor,tint,1.6*radius,true)
+	draw_circle(left-perpendicular*factor,0.80*radius,tint)
+	draw_circle(right-perpendicular*factor,0.80*radius,tint)
+	draw_line(left-perpendicular*radius*0.52,right-perpendicular*radius*0.52,tint.lightened(0.35),1.5*factor,true)
+	for index: int in range(5):
+		var point := left.lerp(right,float(index+1)/6.0)+perpendicular*factor*(1.0 if index%2 == 0 else 3.0)
+		if variant in ["crystal","purple","space"]:
+			var spark := Color("#edc9ff") if variant == "purple" else Color("#d4efeb")
+			draw_line(point-axis*2.8*factor,point+axis*2.8*factor,spark,0.8*factor,true)
+			draw_line(point-perpendicular*2.3*factor,point+perpendicular*2.3*factor,spark,0.8*factor,true)
+		elif variant in ["long","white","mint","amber"]:
+			draw_line(point-axis*2*factor,point+axis*2*factor,tint.lightened(0.4),1.1*factor,true)
+		else:
+			draw_circle(point,1.15*factor,tint.lightened(0.42))
 
 func jar() -> void:
 	var body := Rect2(-27,-26,54,62)
 	draw_circle(Vector2(0,8),38,Color("#e6e8d3"))
 	draw_rect(body, Color("#b2cbb0"))
-	draw_rect(body.grow(-4),Color("#ecedcf") if filled == 0 else Color("#dec985"))
+	draw_rect(body.grow(-4),Color("#ecedcf") if filled == 0 else (Color("#bb91d4") if variant == "purple" else Color("#dec985")))
 	draw_rect(Rect2(-29,-34,58,12),Color("#9c744f"))
 	draw_line(Vector2(-25,-31),Vector2(25,-31),Color("#d6af73"),2.0,true)
 	for index: int in range(mini(filled,5)):
@@ -102,15 +127,17 @@ func buyer() -> void:
 	var tone := Color("#dfc78b")
 	if variant == "chef": tone = Color("#a3baa8")
 	if variant == "collector": tone = Color("#dcb782")
+	if variant == "archivist": tone = Color("#c4b5a5")
+	if variant == "violet": tone = Color("#c2a1d2")
 	draw_circle(Vector2.ZERO,40,tone)
-	draw_circle(Vector2(0,39),29,tint)
+	draw_circle(Vector2(0,39),29,Color("#694183") if variant == "violet" else tint)
 	draw_circle(Vector2(0,-6),21,Color("#eebd91"))
 	draw_colored_polygon(PackedVector2Array([Vector2(-23,-10),Vector2(-17,-28),Vector2(9,-31),Vector2(23,-12),Vector2(13,-7),Vector2(6,-16)]),Color("#725540"))
 	if variant == "chef":
 		draw_rect(Rect2(-16,-32,32,11),Color("#f6eed5"))
 		for x: float in [-12.0,0.0,12.0]:
 			draw_circle(Vector2(x,-34),8,Color("#f6eed5"))
-	elif variant == "collector":
+	elif variant in ["collector","archivist","violet"]:
 		draw_line(Vector2(-17,-8),Vector2(16,-8),Color("#503e32"),2,true)
 		draw_arc(Vector2(-8,-5),6,0,TAU,18,Color("#503e32"),1.5,true)
 		draw_arc(Vector2(8,-5),6,0,TAU,18,Color("#503e32"),1.5,true)
@@ -129,8 +156,8 @@ func barrel() -> void:
 
 func ingredient() -> void:
 	draw_circle(Vector2.ZERO,37,Color("#dfdfbe"))
-	if variant in ["salt","sugar"]:
-		draw_colored_polygon(PackedVector2Array([Vector2(-28,16),Vector2(-13,-5),Vector2(2,-15),Vector2(15,-2),Vector2(28,16)]),Color("#fcf5dd"))
+	if variant in ["salt","sugar","moon_salt"]:
+		draw_colored_polygon(PackedVector2Array([Vector2(-28,16),Vector2(-13,-5),Vector2(2,-15),Vector2(15,-2),Vector2(28,16)]),Color("#d9a5e4") if variant == "moon_salt" else Color("#fcf5dd"))
 	elif variant in ["dill","bay","pepper"]:
 		for x: float in [-12.0,0.0,12.0]:
 			draw_line(Vector2(0,23),Vector2(x,-16),Color("#507b4c"),2.5,true)
@@ -152,3 +179,27 @@ func bed_effect() -> void:
 			draw_line(p-Vector2(-2,3),p+Vector2(-3,6),color,2.5,true)
 		else:
 			draw_circle(p,2.0,color)
+
+func packet() -> void:
+	draw_rect(Rect2(-21,-27,44,59),Color(0.25,0.22,0.16,0.13))
+	draw_rect(Rect2(-24,-30,44,58),Color("#d8b789"))
+	draw_rect(Rect2(-21,-22,38,38),Color("#efe3c3"))
+	draw_line(Vector2(-24,-25),Vector2(20,-25),Color("#8e724e"),2.0,true)
+	pickle(Vector2(-2,-1),-0.70,0.7)
+	draw_line(Vector2(-14,20),Vector2(10,20),Color("#8e724e"),2.0,true)
+
+func greenhouse(center: Vector2) -> void:
+	var points := PackedVector2Array([center+Vector2(-32,20),center+Vector2(-32,-8),center+Vector2(0,-29),center+Vector2(32,-8),center+Vector2(32,20)])
+	draw_colored_polygon(points,Color("#cae5cf"))
+	points.append(points[0])
+	draw_polyline(points,Color("#547e68"),2.0,true)
+	draw_line(center+Vector2(0,-29),center+Vector2(0,20),Color("#709b80"),1.6,true)
+	draw_line(center+Vector2(-32,-8),center+Vector2(32,-8),Color("#709b80"),1.6,true)
+	for x: float in [-22.0,-11.0,12.0,22.0]:
+		draw_circle(center+Vector2(x,13),4,Color("#78a76a"))
+
+func tool() -> void:
+	draw_circle(Vector2.ZERO,34,Color("#dce7ca"))
+	draw_line(Vector2(-18,14),Vector2(13,-18),Color("#9b724d"),5.0,true)
+	draw_colored_polygon(PackedVector2Array([Vector2(-25,6),Vector2(-8,20),Vector2(-22,29),Vector2(-29,23)]),Color("#748e83"))
+	draw_arc(Vector2(16,-19),8,0,TAU,18,Color("#667b58"),2.6,true)

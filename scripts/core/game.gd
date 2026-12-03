@@ -1,6 +1,7 @@
 extends RefCounted
 signal changed
 
+const Secrets = preload("res://scripts/core/secrets.gd")
 const Buffs = preload("res://scripts/core/buffs.gd")
 const Catalog = preload("res://scripts/core/catalog.gd")
 const I = preload("res://scripts/core/inventory.gd")
@@ -40,8 +41,9 @@ func _init(path := "user://pickle.json", test_time := -1, seed_value := -1) -> v
 		if not loaded.has("tutorial") and int(state.xp) > 0:
 			state.tutorial = 6
 		state.version = Save.VERSION
-		if not state.settings.has("haptics"):
-			state.settings.haptics = true
+		var defaults: Dictionary = new_state().settings
+		defaults.merge(state.settings,true)
+		state.settings = defaults
 		now = maxi(now,int(state.saved))
 		if clock_override < 0:
 			wall_anchor = now
@@ -56,7 +58,7 @@ func _init(path := "user://pickle.json", test_time := -1, seed_value := -1) -> v
 			state.discoveries["ingredients/" + ingredient] = now
 
 func new_state() -> Dictionary:
-	return {"version":Save.VERSION,"saved":now,"coins":150,"xp":0,"reputation":0,"capacity":75,"beds":[{},{},{},{}],"soil":0,"irrigation":false,"serial":1,"stock":[],"vessels":["jar"],"batches":[],"buyer":{},"sales":{},"listings":[],"next_buyer":0,"event":{"id":"","end":0},"next_event":now+180,"discoveries":{"recipes/classic":now},"buffs":{},"tutorial":0,"milestones":{},"settings":{"english":false,"dark":false,"motion":true,"sound":true,"haptics":true}}
+	return {"version":Save.VERSION,"saved":now,"coins":150,"xp":0,"reputation":0,"capacity":75,"beds":[{},{},{},{}],"soil":0,"irrigation":false,"serial":1,"stock":[],"vessels":["jar"],"batches":[],"buyer":{},"sales":{},"listings":[],"next_buyer":0,"event":{"id":"","end":0},"next_event":now+180,"discoveries":{"recipes/classic":now},"buffs":{},"tutorial":0,"milestones":{},"story":0,"diamonds":0,"lantern_taps":0,"plant_seed":"garden","planter":false,"auto_seed":"","auto_pending":[],"greenhouse":false,"setting_traces":{},"settings":{"english":false,"dark":false,"motion":true,"sound":true,"haptics":true,"purple":false,"master":0.8,"music":0.45,"effects":0.75,"ambience":0.5,"interface":0.65}}
 
 func read_time() -> int:
 	return clock_override if clock_override >= 0 else wall_anchor + maxi(0, (Time.get_ticks_msec() - monotonic_anchor)/1000)
@@ -70,6 +72,7 @@ func persist() -> bool:
 	return not save_failed
 
 func commit() -> void:
+	Secrets.milestones(state,level(),now)
 	var reward_level := int(state.milestones.get("level",1))
 	if level() > reward_level:
 		state.milestones.level = level()
@@ -89,6 +92,8 @@ func commit() -> void:
 func advance(target: int, since := -1) -> Dictionary:
 	now = maxi(now,target)
 	offline_buffs_changed = Buffs.expire(state,now)
+	if auto_replant():
+		offline_buffs_changed = true
 	var result := {"crops":0,"pickles":0,"sold":0,"coins":0}
 	if since >= 0:
 		for bed: Dictionary in state.beds:
@@ -110,7 +115,8 @@ func advance(target: int, since := -1) -> Dictionary:
 	if int(state.event.end) <= now:
 		state.event = {"id":"","end":0}
 	if now >= int(state.next_event):
-		var ids: Array = catalog.group("events").keys()
+		var ids: Array = ["sun","festival","sale","mutation"]
+		if Secrets.story(state) >= 4: ids.append("moon")
 		var id: String = ids[rng.randi_range(0,ids.size()-1)]
 		start_event(id)
 	return result
@@ -149,6 +155,8 @@ func base_price(kind: String, id: String) -> int:
 		"storage": return 65+(int(state.capacity)-75)*2
 		"soil": return 70+int(state.soil)*35
 		"irrigation": return 115
+		"greenhouse": return 460
+		"planter": return 650
 	return -1
 
 func buy(kind: String, id := "", qty := 1) -> bool:
@@ -156,9 +164,9 @@ func buy(kind: String, id := "", qty := 1) -> bool:
 	match kind:
 		"seeds":
 			var crop: Dictionary = catalog.row("crops",id)
-			if crop.is_empty() or int(crop.level) > level(): return false
+			if crop.is_empty() or int(crop.level) > level() or not available(kind,id): return false
 		"ingredients":
-			if catalog.row(kind,id).is_empty(): return false
+			if catalog.row(kind,id).is_empty() or not available(kind,id): return false
 		"supplies":
 			if id != "fertilizer": return false
 		"vessels":
@@ -170,6 +178,10 @@ func buy(kind: String, id := "", qty := 1) -> bool:
 			if int(state.soil) >= 5: return false
 		"irrigation":
 			if state.irrigation or level() < 3: return false
+		"planter":
+			if state.planter or level() < 6: return false
+		"greenhouse":
+			if state.greenhouse or level() < 4: return false
 		"storage": pass
 		_: return false
 	price_each = price(kind,id)
@@ -185,5 +197,19 @@ func buy(kind: String, id := "", qty := 1) -> bool:
 		"storage": state.capacity = int(state.capacity)+25
 		"soil": state.soil = int(state.soil)+1
 		"irrigation": state.irrigation = true
+		"greenhouse": state.greenhouse = true
+		"planter": state.planter = true
 	state.coins = int(state.coins)-price_each*qty
 	return true
+
+func available(kind: String, id: String) -> bool:
+	return Secrets.story(state) >= 4 if kind == "seeds" and id == "purple" else Secrets.story(state) >= 3 if kind == "ingredients" and id == "moon_salt" else true
+
+func auto_replant() -> bool:
+	if not state.planter or str(state.auto_seed).is_empty():
+		return false
+	var planted := false
+	for index: Variant in state.auto_pending.duplicate():
+		if Farm.plant(state,catalog,int(index),state.auto_seed,now):
+			planted = true
+	return planted

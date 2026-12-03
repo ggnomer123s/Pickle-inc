@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Secrets = preload("res://scripts/core/secrets.gd")
 const Buffs = preload("res://scripts/core/buffs.gd")
 const I = preload("res://scripts/core/inventory.gd")
 
@@ -51,6 +52,7 @@ static func collect(state: Dictionary, index: int, now: int, catalog: RefCounted
 	if int(batch.end) > now or not I.add(state, "recipes", batch.id, int(batch.qty), int(batch.quality), batch.mutation, batch.crop):
 		return false
 	state.batches.remove_at(index)
+	Secrets.batch(state,batch.id,int(batch.quality),now)
 	var key: String = "recipes/" + batch.id
 	if not state.discoveries.has(key):
 		state.discoveries[key] = now

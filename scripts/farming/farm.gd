@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Secrets = preload("res://scripts/core/secrets.gd")
 const Buffs = preload("res://scripts/core/buffs.gd")
 const I = preload("res://scripts/core/inventory.gd")
 
@@ -10,10 +11,15 @@ static func plant(state: Dictionary, catalog: RefCounted, index: int, crop: Stri
 	if spec.is_empty() or not I.take(state, I.find(state, "seeds", crop), 1):
 		return false
 	var rate := 0.8 if state.event.id == "sun" else 1.0
+	if state.get("greenhouse",false): rate *= 0.85
 	var duration := maxi(1, roundi(float(spec.seconds) * rate))
 	state.beds[index] = {"crop":crop,"start":now,"end":Buffs.duration_end(now,duration,Buffs.deadline(state,"growth")),"watered":false,"fertile":false}
 	if state.irrigation:
 		water(state, index, now)
+	var pending: Array = state.get("auto_pending",[])
+	for entry: Variant in pending.duplicate():
+		if int(entry) == index: pending.erase(entry)
+	Secrets.planted(state,now)
 	return true
 
 static func water(state: Dictionary, index: int, now: int) -> bool:
@@ -57,7 +63,7 @@ static func harvest(state: Dictionary, catalog: RefCounted, rng: RandomNumberGen
 	if Buffs.active(state,"mutation",now):
 		chance *= 2.0
 	if rng.randf() < chance:
-		var variants: Array = catalog.group("mutations").keys()
+		var variants: Array = ["starlit","echo"] if crop == "purple" else ["giant","golden","ghost"]
 		mutation = variants[rng.randi_range(0, variants.size()-1)]
 	I.add(state, "crops", crop, qty, quality, mutation)
 	if not mutation.is_empty():
@@ -68,6 +74,10 @@ static func harvest(state: Dictionary, catalog: RefCounted, rng: RandomNumberGen
 			if lot.mutation == mutation:
 				lot.locked = true
 	state.beds[index] = {}
+	Secrets.harvest(state,bed,qty,mutation,now)
+	if state.get("planter",false) and not str(state.get("auto_seed","")).is_empty():
+		state.auto_pending.append(index)
+		plant(state,catalog,index,state.auto_seed,now)
 	state.xp = int(state.xp) + 12
 	if not state.discoveries.has("crops/" + crop):
 		state.discoveries["crops/" + crop] = now

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Secrets = preload("res://scripts/core/secrets.gd")
 const Buffs = preload("res://scripts/core/buffs.gd")
 const I = preload("res://scripts/core/inventory.gd")
 const MAX_PRICE := 1000000
@@ -28,6 +29,12 @@ static func find_buyer(state: Dictionary, catalog: RefCounted, lot: Dictionary, 
 		id = "collector"
 	elif level >= 2 and lot.kind == "recipes" and int(lot.quality) >= 60 and rng.randf() < 0.65:
 		id = "chef"
+	var crop: String = lot.crop if lot.kind == "recipes" else lot.id
+	if crop == "purple" and Secrets.story(state) >= 4:
+		id = "violet"
+	elif lot.kind == "recipes" and lot.id == "whisper":
+		id = "archivist"
+	Secrets.visitor(state,id,now)
 	var spec: Dictionary = catalog.row("buyers", id)
 	if Buffs.active(state,"bulk",now) and rng.randf() < 0.70:
 		qty = mini(int(lot.qty),qty+1)
@@ -49,6 +56,7 @@ static func sell(state: Dictionary, now: int) -> bool:
 	state.xp = int(state.xp) + 20
 	var buyer_type: String = buyer.type
 	state.sales[buyer_type] = int(state.sales.get(buyer_type,0)) + 1
+	Secrets.sale(state,buyer_type,now)
 	state.buyer = {}
 	return true
 
@@ -66,6 +74,7 @@ static func haggle(state: Dictionary, ask: int, now: int) -> bool:
 	else:
 		buyer.offer = mini(int(buyer.max), int(buyer.offer) + maxi(1, (int(buyer.max) - int(buyer.offer))/2))
 		buyer.counter = true
+		Secrets.record(state,"counter",now)
 	return true
 
 static func list_goods(state: Dictionary, catalog: RefCounted, lot: Dictionary, qty: int, price: int, now: int) -> bool:
