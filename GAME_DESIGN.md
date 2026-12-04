@@ -1,6 +1,6 @@
 # PICKLE INC. — MASTER DEVELOPMENT PROMPT
 
-Дополнение 2.0: [Beyond the Garden](BEYOND_THE_GARDEN.md). Фактический объём сборки и оставшиеся задачи перечислены в [ROADMAP.md](ROADMAP.md).
+Дополнения: [Beyond the Garden](BEYOND_THE_GARDEN.md) и [Art & Interface Update](ART_INTERFACE_UPDATE.md). Фактический объём сборки и оставшиеся задачи перечислены в [ROADMAP.md](ROADMAP.md).
 
 ## 1. Роль и задача
 

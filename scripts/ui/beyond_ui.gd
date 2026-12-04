@@ -13,9 +13,11 @@ var automation_area := 1
 var session: RefCounted
 var batch_id := 0
 var hard := false
+var practice := false
 var admin_group := "crops"
 var admin_query := ""
 var tool_query := ""
+var zoom_town := false
 
 func _init(screen: Control) -> void:
 	ui = screen
@@ -44,11 +46,14 @@ func more() -> void:
 
 func town() -> void:
 	ui.caption(ui.content,say("Город у садовой стены","Town by the garden wall"),32)
-	var scene: Control = ui.artwork(ui.content,"town",152)
+	var scene: Control = ui.painted_hero(ui.content,"market-square",207 if zoom_town else 154)
 	var hours := int(game().now/3600)%24
-	scene.variant="night" if hours<6 or hours>=19 else "day"
+	if hours<6 or hours>=19: scene.wash=Color(0.16,0.27,0.43,0.42)
+	ui.button(ui.content,say("Уменьшить","Zoom out") if zoom_town else say("Увеличить","Zoom in"),func() -> void:
+		zoom_town=not zoom_town
+		ui.render())
 	var grid := GridContainer.new()
-	grid.columns=2
+	grid.columns=2 if zoom_town else 3
 	grid.mouse_filter=Control.MOUSE_FILTER_PASS
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
@@ -74,7 +79,7 @@ func town() -> void:
 	for spec: Array in locations:
 		var area: VBoxContainer = ui.card(grid,ui.paper)
 		area.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var building: Control = ui.artwork(area,"building",47)
+		var building: Control = ui.artwork(area,"building",75 if zoom_town else 61)
 		building.variant=spec[0]
 		var action: Callable = spec[5]
 		var key: String = spec[0]
@@ -86,7 +91,9 @@ func town() -> void:
 				game().persist()
 			action.call())
 		target.disabled=game().level()<int(spec[4]) or (key=="orchard" and int(game().state.chapter)<2)
-		if target.disabled: ui.note(area,say("Уровень %d","Level %d") % int(spec[4]))
+		if target.disabled:
+			building.modulate=Color(0.54,0.57,0.57,0.7)
+			ui.note(area,say("Уровень %d","Level %d") % int(spec[4]))
 
 func shop(page: int) -> void:
 	ui.close_panel()
@@ -155,8 +162,9 @@ func themes() -> void:
 		var spec: Dictionary=game().catalog.row("themes",id)
 		var panel: VBoxContainer=ui.card(box,ui.paper)
 		ui.caption(panel,localized(spec.name),20)
-		var art: Control=ui.artwork(panel,"farm",42)
-		art.farm_colors=spec
+		var art: Control=ui.painted_hero(panel,"tomato-garden" if id=="tomato" else "cucumber-garden",105)
+		art.motion=false
+		art.wash=Color(Color.html(spec.land),0.32)
 		var owned: bool=game().state.theme_owned.has(id)
 		if not owned: ui.note(panel,say("Уровень %d · %d алмазов","Level %d · %d diamonds") % [spec.level,spec.cost])
 		var action: Button=ui.button(panel,say("Выбрать","Apply") if owned else say("Открыть тему","Unlock theme"),func() -> void:
@@ -170,6 +178,8 @@ func tools_panel() -> void:
 		if id=="echo" and not game().state.discoveries.has("treasure/fossil"): continue
 		var spec: Dictionary=World.TOOLS[id]
 		var panel: VBoxContainer=ui.card(box,ui.paper)
+		var spade: Control=ui.artwork(panel,"spade",100)
+		spade.variant=id
 		ui.caption(panel,localized(spec.name))
 		ui.note(panel,say("Ур. %d · грунт до %d · %d монет","Lv. %d · soil up to %d · %d coins") % [spec.level,spec.tier,spec.cost])
 		if spec.silk: ui.note(panel,say("Возвращает семя при выкапывании.","Returns the original seed when uprooting."))
@@ -201,18 +211,28 @@ func dig_page() -> void:
 	for index: int in range(16):
 		var ground := World.tile_soil(zone,index)
 		var key := "%d/%d" % [zone,index]
-		var tile: Button=ui.button(grid,say(russian[ground],World.SOILS[ground]) if not dig.tiles.has(key) else "✓",func() -> void:
+		var patch: VBoxContainer=ui.card(grid,ui.paper)
+		patch.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var soil: Control=ui.artwork(patch,"soil",50)
+		soil.soil_index=ground
+		if dig.tiles.has(key): soil.modulate=Color(0.67,0.61,0.47,0.64)
+		var tile: Button=ui.button(patch,say(russian[ground],World.SOILS[ground]) if not dig.tiles.has(key) else "✓",func() -> void:
 			var reward:=World.dig_tile(game(),zone,index)
 			if not reward.is_empty(): ui.audio.effect("land","effects")
 			var labels := {"coin":say("монеты","coins"),"seeds":say("семена","seeds"),"fertilizer":say("удобрение","fertilizer"),"chest":say("сундук","chest"),"diamond":say("алмаз","diamond"),"fossil":say("окаменелость","fossil"),"note":say("записка","note")}
-			ui.finish(not reward.is_empty(),say("Находка: %s","Found: %s") % labels.get(reward,"")))
+			ui.finish(not reward.is_empty(),say("Находка: %s","Found: %s") % labels.get(reward,""))
+			if not reward.is_empty():
+				reward_panel(say("Находка: %s","Found: %s") % labels[reward],{"chest":"chest","note":"letter","seeds":"seed","fossil":"soil","fertilizer":"ingredient"}.get(reward,"chest")))
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tile.disabled=dig.tiles.has(key)
 	if int(dig.zone)<3:
 		ui.button(ui.content,say("Открыть участок · %d","Open a plot · %d") % (100*(int(dig.zone)+1)*(int(dig.zone)+1)),func() -> void:
 			ui.finish(World.expand_dig(game()),say("Участок открыт","Plot unlocked")))
 	ui.button(ui.content,say("Открыть сундук · %d","Open chest · %d") % int(dig.chests),func() -> void:
-		ui.finish(World.open_chest(game()),say("Сундук открыт","Chest opened")))
+		var opened:=World.open_chest(game())
+		if opened: ui.audio.effect("chest","effects")
+		ui.finish(opened,say("Сундук открыт","Chest opened"))
+		if opened: reward_panel(say("Сундук открыт","Chest opened"),"chest"))
 
 func uproot_confirm(index: int,area: int) -> void:
 	var returns: bool=World.TOOLS[game().state.tool].silk
@@ -238,12 +258,9 @@ func seed_page(parent: Node) -> Array:
 		seed_offset=0
 		ui.render())
 	parent.add_child(search)
-	var pages: HBoxContainer=ui.row(parent)
-	ui.button(pages,"‹",func() -> void:
+	ui.pager(parent,seed_offset+1,maxi(1,ceili(available.size()/12.0)),func() -> void:
 		seed_offset-=1
-		ui.render())
-	ui.note(pages,"%d / %d" % [seed_offset+1,maxi(1,ceili(available.size()/12.0))])
-	ui.button(pages,"›",func() -> void:
+		ui.render(),func() -> void:
 		seed_offset+=1
 		ui.render())
 	return available.slice(seed_offset*12,seed_offset*12+12)
@@ -391,6 +408,21 @@ func automation() -> void:
 				automation_area=area
 				automation(),automation_area==area)
 	var rules: Dictionary=game().Automation.profile(game(),automation_area)
+	var flow: VBoxContainer=ui.card(box,ui.accent)
+	ui.caption(flow,say("Цепочка производства","Production flow"),23)
+	var track: HBoxContainer=ui.row(flow)
+	for id: String in ["farm","water","yield","jar","market"]:
+		var icon:=TextureRect.new()
+		icon.texture=ui.icon(id)
+		icon.modulate=ui.ink
+		icon.custom_minimum_size.y=34
+		icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		track.add_child(icon)
+	ui.note(flow,say("Семена → уход → урожай → партия → продажа","Seeds → care → harvest → batch → sale"))
+	ui.note(flow,say("Грядки: %d · партий в очереди: %d","Beds: %d · batches queued: %d") % [game().Farm.beds(game().state,automation_area).size(),game().state.batches.size()])
 	var status: Dictionary={"idle":say("Ожидает запуска","Idle"),"running":say("Работает","Running"),"full":say("Склад заполнен","Storage full"),"seeds":say("Не хватает семян сверх резерва","Seeds below reserve"),"locked":say("Сорт пока недоступен","Variety locked")}
 	ui.note(box,status.get(rules.status,""))
 	var labels: Dictionary={"enabled":say("Включить профиль","Enable profile"),"plant":say("Посадка","Plant"),"water":say("Полив","Water"),"fertilize":say("Удобрение","Fertilize"),"harvest":say("Сбор урожая","Harvest"),"replant":say("Повторная посадка","Replant"),"buy":say("Закупка запасов","Buy supplies"),"brew":say("Засолка","Brine"),"collect":say("Сбор партий","Collect batches"),"sell":say("Выставлять товары","List products"),"orders":say("Городские заказы","Town orders"),"pause_full":say("Пауза при полном складе","Pause when storage is full")}
@@ -571,10 +603,17 @@ func games(kitchen: bool) -> void:
 	var ids: Array=Arcade.COOK if kitchen else Arcade.TITLES.keys()
 	for id: String in ids:
 		var record: Dictionary=game().state.minigames.get(id,{})
-		ui.button(box,"%s · %d" % [localized(Arcade.TITLES[id]),int(record.get("best",0))],begin_game.bind(id,kitchen))
+		ui.button(box,"%s · %d" % [localized(Arcade.TITLES[id]),int(record.get("best",0))],game_intro.bind(id,kitchen))
 
-func begin_game(id: String,kitchen: bool) -> void:
+func game_intro(id: String,kitchen: bool) -> void:
+	var box: VBoxContainer=ui.open_panel(localized(Arcade.TITLES[id]))
+	ui.note(box,say("Можно сначала попробовать без награды. Правила будут рядом с игровым полем.","Try a practice round without a reward. The rules appear beside the board."))
+	ui.button(box,say("Играть","Play"),begin_game.bind(id,kitchen),true)
+	ui.button(box,say("Тренировка","Practice"),begin_game.bind(id,false,true))
+
+func begin_game(id: String,kitchen: bool,training := false) -> void:
 	batch_id=0
+	practice=training
 	if kitchen:
 		for batch: Dictionary in game().state.batches:
 			if not batch.get("mini_reward",false) and int(batch.end)>game().now:
@@ -587,9 +626,13 @@ func game_board() -> void:
 	var id: String=session.kind
 	var box: VBoxContainer=ui.open_panel(localized(Arcade.TITLES[id]))
 	if session.finished:
-		var paid:=Arcade.reward(game(),session,batch_id)
-		ui.note(box,say("Очки: %d из %d","Score: %d of %d") % [session.points,session.max_rounds])
-		ui.note(box,say("Награда получена","Reward earned") if paid else say("Сейчас награды нет","No reward this round"))
+		var paid:=Arcade.reward(game(),session,batch_id) if not practice else false
+		var reward_card: VBoxContainer=ui.card(box,ui.accent)
+		var trophy: Control=ui.artwork(reward_card,"chest",120)
+		ui.soft_enter(trophy,0.24)
+		if paid: ui.audio.effect("win","effects")
+		ui.note(reward_card,say("Очки: %d из %d","Score: %d of %d") % [session.points,session.max_rounds])
+		ui.note(box,say("Награда получена","Reward earned") if paid else say("Тренировка закончена","Practice complete") if practice else say("Сейчас награды нет","No reward this round"))
 		game().commit()
 		ui.button(box,say("В зал игр","Back to arcade"),games.bind(false))
 		return
@@ -606,7 +649,12 @@ func game_board() -> void:
 		"path":say("Продолжайте путь по номерам, начиная с отмеченного.","Follow the numbered path, starting from the marked tile."),
 		"bargain":say("Предложите разумную цену: выше оценки, но не намного.","Offer a fair price: just above the appraisal."),
 		"lab":say("Сложите числа и выберите остаток при делении на 6.","Add the numbers and select the remainder modulo 6.")}
-	ui.note(box,instructions[id])
+	var board: VBoxContainer=ui.card(box,ui.accent)
+	var scene_key: String={"brine":"jar","catch":"ingredient","sort":"jar","heat":"barrel","pack":"jar","bubble":"jar","memory":"seed","water":"bed","harvest":"crop","path":"soil","bargain":"buyer","lab":"bottle"}.get(id,"crop")
+	var art: Control=ui.artwork(board,scene_key if scene_key!="bottle" else "ingredient",100)
+	art.variant="chef" if scene_key=="buyer" else "dill" if id=="catch" else "garden"
+	ui.note(board,instructions[id])
+	ui.soft_enter(board,0.17)
 	ui.caption(box,say("Ход %d/%d · счёт %d","Move %d/%d · score %d") % [session.round+1,session.max_rounds,session.points])
 	var hint: Label=ui.note(box,"")
 	match id:
@@ -644,6 +692,7 @@ func game_board() -> void:
 	for index: int in range(labels.size()):
 		var action: Button=ui.button(grid,str(labels[index]),func() -> void:
 			session.act(index)
+			ui.audio.effect("bubble" if id=="bubble" else "tab","interface")
 			game_board(),true)
 		action.custom_minimum_size=Vector2(92,54)
 		if id in ["catch","harvest"]:
@@ -702,7 +751,9 @@ func dev_action(action: Callable) -> void:
 func developer() -> void:
 	if not owner(): return
 	var box: VBoxContainer=ui.open_panel("Developer Menu")
-	ui.note(box,"FPS %s · static %s MiB · nodes %s" % [Engine.get_frames_per_second(),roundi(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0),Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	var monitor: VBoxContainer=ui.card(box,ui.accent)
+	ui.caption(monitor,"Live diagnostics",24)
+	ui.note(monitor,"FPS %s · static %s MiB · nodes %s" % [Engine.get_frames_per_second(),roundi(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0),Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	var search:=LineEdit.new()
 	search.placeholder_text="Search / Enter"
 	search.text=tool_query
@@ -785,6 +836,9 @@ func admin_edit(id: String) -> void:
 	if not owner(): return
 	var helper:=preload("res://scripts/core/overrides.gd")
 	var box: VBoxContainer=ui.open_panel(id)
+	var preview: String={"crops":"crop","ingredients":"ingredient","mutations":"crop","recipes":"jar","vessels":"barrel","buyers":"buyer","themes":"farm"}.get(admin_group,"letter")
+	var art: Control=ui.artwork(box,preview,132)
+	art.variant=id
 	var fields: Dictionary={}
 	for field: String in helper.LIMITS[admin_group]:
 		ui.note(box,field)
@@ -819,3 +873,10 @@ func decorations() -> void:
 		ui.button(row,say("Убрать","Remove"),func() -> void:
 			ui.finish(World.set_decor(game(),ui.area,slot,""),say("Декор убран","Decoration removed"))
 			decorations())
+
+func reward_panel(title: String,subject: String) -> void:
+	var box: VBoxContainer=ui.open_panel(title)
+	var stage: VBoxContainer=ui.card(box,ui.accent)
+	var object: Control=ui.artwork(stage,subject,170)
+	ui.soft_enter(object,0.25)
+	ui.caption(stage,title,24)

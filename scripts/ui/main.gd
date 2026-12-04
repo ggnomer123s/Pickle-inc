@@ -1,9 +1,13 @@
 extends Control
 
+signal exit_to_title
+
+const ArtStyle = preload("res://scripts/ui/skin.gd")
 const Beyond = preload("res://scripts/ui/beyond_ui.gd")
 const Game = preload("res://scripts/core/game.gd")
 const Gesture = preload("res://scripts/ui/bed_gesture.gd")
 const Audio = preload("res://scripts/ui/garden_audio.gd")
+const Painting = preload("res://scripts/ui/painted_scene.gd")
 const Art = preload("res://scripts/ui/art.gd")
 const TAB_RU := ["Ферма","Засолка","Склад","Рынок","Магазин","Город","Огород","Ещё"]
 const TAB_EN := ["Farm","Kitchen","Storage","Market","Shop","Town","Dig","More"]
@@ -18,6 +22,7 @@ var modal: Control
 var modal_frame: MarginContainer
 var discovery_count := 0
 var displayed_coins := -1
+var shown_level := 0
 var last_action_time := 0
 var feedback_until := 0
 var feedback_label: Control
@@ -57,9 +62,19 @@ var ink: Color
 var muted: Color
 var green := Color("#426b45")
 var accent: Color
-var title_font := FontVariation.new()
+var title_font := ArtStyle.DISPLAY
+var style: Dictionary
+var notifications: Array[String] = []
+var compact_kitchen := false
+var kitchen_page_index := 0
+var kitchen_order := 0
+var stock_compact := false
+var stock_selection := false
+var selected_stock: Array[int]=[]
+var stock_order := 0
 
 func _ready() -> void:
+	Engine.max_fps = int(game.state.settings.get("max_fps",60))
 	beyond = Beyond.new(self)
 	audio = Audio.new()
 	add_child(audio)
@@ -67,8 +82,6 @@ func _ready() -> void:
 	violet_celebrated = game.state.discoveries.has("secrets/purple")
 	game.changed.connect(render)
 	discovery_count = game.state.discoveries.size()
-	title_font.base_font = ThemeDB.fallback_font
-	title_font.variation_embolden = 0.45
 	resized.connect(apply_safe_area)
 	render()
 	if not game.report.is_empty() and int(game.report.crops)+int(game.report.pickles)+int(game.report.sold)+int(game.report.automation.harvests)+int(game.report.automation.batches)>0:
@@ -135,52 +148,19 @@ func item(section: String,id: String) -> String:
 	return game.catalog.label(section,id,game.state.settings.english)
 
 func palette() -> void:
-	var dark: bool = game.state.settings.dark
-	cream = Color("#202a24") if dark else Color("#f4f1e7")
-	paper = Color("#2d3b31") if dark else Color("#fffdf7")
-	ink = Color("#edf0dd") if dark else Color("#343d34")
-	muted = Color("#b6c6ae") if dark else Color("#586951")
-	accent = Color("#3c513e") if dark else Color("#d3dfc5")
-	green = Color("#426b45")
-	if game.state.settings.purple and Game.Secrets.story(game.state) >= 4:
-		cream = Color("#282236") if dark else Color("#f2ecf5")
-		paper = Color("#362b49") if dark else Color("#fff9ff")
-		accent = Color("#493958") if dark else Color("#e5d6ed")
-		ink = Color("#f5e9ff") if dark else Color("#382243")
-		muted = Color("#cebbda") if dark else Color("#62506b")
-		green = Color("#694284")
+	style=ArtStyle.palette(game.state.settings,area,Game.Secrets.story(game.state)>=4)
+	cream=style.bg
+	paper=style.paper
+	ink=style.ink
+	muted=style.muted
+	accent=style.soft
+	green=style.main
 
 func form_theme() -> Theme:
-	var result := Theme.new()
-	result.default_font_size = 19
-	for type: String in ["OptionButton","LineEdit","CheckBox","CheckButton","PopupMenu","SpinBox"]:
-		for color_key: String in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_selected_color"]:
-			result.set_color(color_key,type,ink)
-		result.set_color("font_disabled_color",type,muted)
-		result.set_color("font_placeholder_color",type,muted)
-		result.set_color("font_outline_color",type,Color.TRANSPARENT)
-	for kind: String in ["OptionButton","LineEdit"]:
-		result.set_stylebox("normal",kind,surface(accent,12,9))
-		result.set_stylebox("hover",kind,surface(accent.lightened(0.035),12,9))
-		result.set_stylebox("pressed",kind,surface(accent.darkened(0.035),12,9))
-		result.set_stylebox("disabled",kind,surface(cream,12,9))
-		result.set_stylebox("read_only",kind,surface(cream,12,9))
-	result.set_color("caret_color","LineEdit",ink)
-	result.set_stylebox("panel","PopupMenu",surface(paper,13,8))
-	result.set_stylebox("hover","PopupMenu",surface(accent,8,6))
-	result.set_stylebox("background","ProgressBar",surface(accent,6,2))
-	result.set_stylebox("fill","ProgressBar",surface(green,6,2))
-	return result
+	return ArtStyle.theme(style)
 
 func surface(color: Color, radius := 16, pad := 12) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(radius)
-	style.content_margin_left = pad
-	style.content_margin_right = pad
-	style.content_margin_top = pad
-	style.content_margin_bottom = pad
-	return style
+	return ArtStyle.flat(color,radius,pad)
 
 func column(parent: Node, spacing := 9) -> VBoxContainer:
 	var node := VBoxContainer.new()
@@ -199,10 +179,7 @@ func row(parent: Node, spacing := 8) -> HBoxContainer:
 func card(parent: Node, color: Color) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	var skin := surface(color,20,14)
-	skin.shadow_color = Color(0.12,0.17,0.11,0.10)
-	skin.shadow_size = 3
-	skin.shadow_offset = Vector2(0,2)
+	var skin := ArtStyle.flat(color,18,12,style.line,3)
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	return column(panel)
@@ -224,18 +201,7 @@ func note(parent: Node,value: String) -> Label:
 func button(parent: Node, title: String, action: Callable, main := false) -> Button:
 	var node := Button.new()
 	node.text = title
-	node.custom_minimum_size.y = 52
-	node.mouse_filter = Control.MOUSE_FILTER_PASS
-	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	node.add_theme_font_size_override("font_size",18)
-	node.add_theme_stylebox_override("normal",surface(green if main else accent,12,6))
-	node.add_theme_stylebox_override("hover",surface(green.lightened(0.12) if main else accent.lightened(0.07),12,6))
-	node.add_theme_stylebox_override("pressed",surface(green.darkened(0.12) if main else accent.darkened(0.10),12,6))
-	node.add_theme_stylebox_override("disabled",surface(paper,12,6))
-	for key: String in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		node.add_theme_color_override(key,Color("#fffdf5") if main else ink)
-	node.add_theme_color_override("font_disabled_color",muted)
+	ArtStyle.button(node,style,main)
 	node.pressed.connect(func() -> void:
 		var stamp := Time.get_ticks_msec()
 		if DisplayServer.get_name() != "headless" and stamp-last_action_time < 180:
@@ -249,7 +215,7 @@ func button(parent: Node, title: String, action: Callable, main := false) -> But
 
 func render() -> void:
 	if is_instance_valid(audio):
-		audio.configure(game.state.settings,tab == 0,game.state.event.id,area,tab == 5)
+		audio.configure(game.state.settings,tab == 0,game.state.event.id,area,tab == 5,tab)
 	var scroll := scroller.scroll_vertical if is_instance_valid(scroller) else 0
 	live.clear()
 	for child: Node in get_children():
@@ -266,11 +232,12 @@ func render() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	apply_safe_area()
 	var top := row(root,7)
-	var brand := caption(top,"PICKLE INC.",22)
+	var brand := caption(top,"Pickle Inc.",25)
 	brand.autowrap_mode = TextServer.AUTOWRAP_OFF
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	icon_action(top,"growth",trx("Усиления","Boosts"),show_buffs)
 	icon_action(top,"book",trx("Коллекция","Collection"),show_book)
+	icon_action(top,"bell",trx("Уведомления","Notifications"),notification_panel)
 	icon_action(top,"gear",trx("Настройки","Settings"),settings)
 	var wallet := card(root,accent)
 	var balance := row(wallet,9)
@@ -287,6 +254,9 @@ func render() -> void:
 	money.autowrap_mode = TextServer.AUTOWRAP_OFF
 	money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	money.tooltip_text = trx("%d монет","%d coins") % int(game.state.coins)
+	money.mouse_filter=Control.MOUSE_FILTER_PASS
+	money.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed: wallet_details())
 	if int(game.state.diamonds) > 0:
 		var gem := TextureRect.new()
 		gem.texture = icon("gem")
@@ -296,7 +266,18 @@ func render() -> void:
 		var gems := caption(balance,compact_coins(int(game.state.diamonds)),18,muted)
 		gems.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var level := caption(balance,trx("Ур. %d","Lv. %d") % game.level(),18,muted)
+	if shown_level>0 and game.level()>shown_level:
+		audio.effect("level","effects")
+		soft_enter(level,0.22)
+	shown_level=game.level()
 	level.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var xp := ProgressBar.new()
+	xp.show_percentage=false
+	xp.custom_minimum_size.y=6
+	xp.max_value=maxi(1,Game.World.threshold(game.level()+1)-Game.World.threshold(game.level()))
+	xp.value=int(game.state.xp)-Game.World.threshold(game.level())
+	xp.tooltip_text="%d XP" % int(game.state.xp)
+	wallet.add_child(xp)
 	if displayed_coins >= 0 and int(game.state.coins) > displayed_coins:
 		if is_instance_valid(audio): audio.effect("coin","effects")
 		if game.state.settings.motion:
@@ -311,7 +292,7 @@ func render() -> void:
 
 	if not game.state.event.id.is_empty():
 		note(content,item("events",game.state.event.id))
-	buff_strip()
+	buff_strip(wallet)
 	tutorial_hint()
 	match tab:
 		0: farm_page()
@@ -397,6 +378,8 @@ func switch_tab(index: int) -> void:
 func artwork(parent: Node, subject: String, height: int) -> Control:
 	var art := Art.new()
 	art.subject = subject
+	art.motion = game.state.settings.motion
+	art.particles = game.state.settings.get("particles",true) and int(game.state.settings.get("graphics",2))>0
 	art.custom_minimum_size.y = height
 	parent.add_child(art)
 	return art
@@ -413,6 +396,9 @@ func finish(ok: bool, message: String, close := true, step := -1) -> void:
 	if ok and step >= 0:
 		game.tutorial_action(step)
 	banner = message if ok else trx("Проверьте запасы, место и условия действия.","Check the stock, space, and action requirements.")
+	if not banner.is_empty():
+		notifications.push_front(banner)
+		if notifications.size()>24: notifications.pop_back()
 	if close:
 		close_panel()
 	if ok:
@@ -435,6 +421,9 @@ func open_panel(title: String) -> VBoxContainer:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			close_panel())
 	add_child(shade)
+	if game.state.settings.motion:
+		shade.modulate.a=0.0
+		create_tween().tween_property(shade,"modulate:a",1.0,0.19).set_trans(Tween.TRANS_CUBIC)
 	modal = shade
 	if is_instance_valid(scroller): scroller.set_process_input(false)
 	modal_frame = MarginContainer.new()
@@ -446,10 +435,17 @@ func open_panel(title: String) -> VBoxContainer:
 	apply_safe_area()
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.add_theme_stylebox_override("panel",surface(paper,24,16))
+	panel.add_theme_stylebox_override("panel",ArtStyle.flat(paper,24,16,style.line,8))
 	modal_frame.add_child(panel)
 	var layout := column(panel,12)
-	caption(layout,title,27)
+	var heading := row(layout)
+	var headline := caption(heading,title,27)
+	headline.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var close := button(heading,"×",close_panel)
+	close.autowrap_mode=TextServer.AUTOWRAP_OFF
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	close.custom_minimum_size.x=48
+	close.accessibility_name=trx("Закрыть","Close")
 	var scroll := scrolling(layout)
 	var entries := column(scroll,12)
 	entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -480,7 +476,7 @@ func icon_action(parent: Node, id: String, label: String, action: Callable) -> v
 	var control := button(parent,"",action)
 	control.icon = icon(id)
 	control.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	control.custom_minimum_size.x = 48
+	control.custom_minimum_size.x = 53
 	control.size_flags_horizontal = Control.SIZE_FILL
 	control.tooltip_text = label
 	control.accessibility_name = label
@@ -507,7 +503,12 @@ func farm_page() -> void:
 	var hero := card(content,accent)
 	caption(hero,trx("Томатный двор","The tomato courtyard") if area==2 else trx("Огуречная ферма","The cucumber patch"),32)
 	note(hero,trx("Ваш огород · %d грядок","Your garden · %d beds") % beds().size())
-	var landscape := artwork(hero,"farm",146)
+	var backdrop:=painted_hero(hero,"tomato-garden" if area==2 else "cucumber-garden",184)
+	if game.state.farm_theme not in ["garden","tomato"]:
+		var scene_color: Dictionary=game.catalog.row("themes",game.state.farm_theme)
+		backdrop.wash=Color(Color.html(scene_color.get("land","839963")),0.27)
+	var landscape := artwork(hero,"farm",70 if not game.state.farm_decor.is_empty() or game.state.greenhouse else 0)
+	landscape.visible=landscape.custom_minimum_size.y>0
 	landscape.variant = "greenhouse" if game.state.greenhouse else ""
 	landscape.farm_colors = game.catalog.row("themes",game.state.farm_theme)
 	for slot: int in range(3):
@@ -525,10 +526,7 @@ func farm_page() -> void:
 	button(quick,trx("Собрать всё","Harvest all"),farm_mass.bind("harvest"))
 	button(quick,trx("Засеять","Plant all"),plant_all)
 	if beds().size()>12:
-		var pages := row(content)
-		button(pages,"‹",show_beds.bind(maxi(0,bed_page-1)))
-		note(pages,"%d/%d" % [bed_page+1,ceili(beds().size()/12.0)])
-		button(pages,"›",show_beds.bind(mini((beds().size()-1)/12,bed_page+1)))
+		pager(content,bed_page+1,ceili(beds().size()/12.0),show_beds.bind(maxi(0,bed_page-1)),show_beds.bind(mini((beds().size()-1)/12,bed_page+1)))
 	var grid := GridContainer.new()
 	grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	grid.columns = 2
@@ -571,6 +569,7 @@ func farm_page() -> void:
 				art.crop_pattern = int(cultivar.get("pattern",0))
 				art.pot_trait = cultivar.get("trait",bed.crop)
 			art.wet = not bed.is_empty() and bed.watered
+			art.fertile = not bed.is_empty() and bed.fertile
 			art.motion = game.state.settings.motion
 			art.queue_redraw()
 		if (int(game.state.tutorial) == 0 and beds()[index].is_empty()) or (int(game.state.tutorial) in [1,2] and not beds()[index].is_empty()):
@@ -630,6 +629,7 @@ func select_area(value: int) -> void:
 	selected_beds.clear()
 	render()
 	scroller.set_deferred("scroll_vertical",0)
+	soft_enter(content,0.24)
 
 func show_beds(page: int) -> void:
 	bed_page=page
@@ -674,14 +674,43 @@ func kitchen_page() -> void:
 	button(options,trx("Собрать всё","Collect all"),beyond.collect_all)
 	button(options,trx("Мини-игры","Mini-games"),beyond.games.bind(true))
 	var head := card(content,accent)
+	painted_hero(head,"workshop",138)
 	var art := artwork(head,"barrel" if vessel in ["barrel","stone"] else "jar",132)
 	art.variant = "purple" if mix.has("moon_salt") else ""
 	art.filled = mix.size()
+	art.interactive = true
+	art.ingredients = mix
+	live.append(func() -> void: art.queue_redraw())
 	note(head,trx("Выберите огурцы и добавки для рассола.","Choose your cucumbers and brine ingredients."))
-	for index: int in range(game.state.batches.size()):
+	var batch_order: Array=range(game.state.batches.size())
+	var batch_tools := row(content)
+	button(batch_tools,trx("Карточки","Cards") if compact_kitchen else trx("Компактно","Compact"),func() -> void:
+		compact_kitchen=not compact_kitchen
+		render())
+	button(batch_tools,trx("По очереди","By queue") if kitchen_order==1 else trx("По готовности","By ready time"),func() -> void:
+		kitchen_order=1-kitchen_order
+		render())
+	if kitchen_order==1:
+		batch_order.sort_custom(func(first: int,second: int) -> bool: return int(game.state.batches[first].end)<int(game.state.batches[second].end))
+	var limit:=10 if not compact_kitchen else 16
+	kitchen_page_index=clampi(kitchen_page_index,0,maxi(0,(batch_order.size()-1)/limit))
+	if batch_order.size()>limit:
+		pager(content,kitchen_page_index+1,ceili(batch_order.size()/float(limit)),func() -> void:
+			kitchen_page_index-=1
+			render(),func() -> void:
+			kitchen_page_index+=1
+			render())
+	for index: int in batch_order.slice(kitchen_page_index*limit,kitchen_page_index*limit+limit):
 		var batch: Dictionary = game.state.batches[index]
 		var panel := card(content,paper)
-		caption(panel,"%s ×%d" % [item("vessels",batch.vessel),batch.qty])
+		var header:=row(panel)
+		if not compact_kitchen:
+			var portrait := artwork(header,"barrel" if batch.vessel in ["barrel","stone"] else "jar",62)
+			portrait.custom_minimum_size.x=68
+		var details:=column(header)
+		details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		caption(details,"%s ×%d" % [item("vessels",batch.vessel),batch.qty],22)
+		note(details,item("techniques",batch.get("technique","brine_base")))
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		panel.add_child(bar)
@@ -728,6 +757,8 @@ func kitchen_page() -> void:
 	var set_max := func() -> void:
 		var lot := Game.I.get_lot(game.state,picker.get_selected_id())
 		qty.max_value = mini(int(lot.qty),int(game.catalog.row("vessels",vessel).capacity)+int(game.state.equipment[vessels.selected].level)-1)
+		art.produce=lot.id
+		art.queue_redraw()
 		qty.value = qty.max_value
 	picker.item_selected.connect(func(index: int) -> void:
 		selected_lot = picker.get_item_id(index)
@@ -783,6 +814,11 @@ func kitchen_page() -> void:
 			else: mix.erase(id)
 			art.variant = "purple" if mix.has("moon_salt") else ""
 			art.filled = mix.size()
+			if game.state.settings.motion:
+				art.liquid_effect=1.0
+				var tween:=create_tween()
+				tween.tween_property(art,"liquid_effect",0.0,0.25).set_trans(Tween.TRANS_CUBIC)
+				tween.tween_callback(art.queue_redraw)
 			art.queue_redraw())
 		ingredients.add_child(check)
 	var kitchen_action := button(form,trx("Начать засолку","Start brining"),func() -> void:
@@ -827,6 +863,26 @@ func storage_page() -> void:
 	sort.text = trx("По названию","Sort by name")
 	sort.button_pressed = sort_stock
 	content.add_child(sort)
+	var controls:=row(content)
+	button(controls,trx("Крупно","Large cards") if stock_compact else trx("Компактно","Compact cards"),func() -> void:
+		stock_compact=not stock_compact
+		render())
+	button(controls,trx("Готово","Done") if stock_selection else trx("Выбрать","Select"),func() -> void:
+		stock_selection=not stock_selection
+		selected_stock.clear()
+		render())
+	if stock_selection:
+		button(content,trx("Защитить выбранное · %d","Protect selected · %d") % selected_stock.size(),protect_selected,true)
+	var order:=OptionButton.new()
+	for title: String in [trx("По умолчанию","Default order"),trx("Сначала качественные","Highest quality"),trx("Сначала дорогие","Highest value"),trx("Избранное","Favorites")]:
+		order.add_item(title)
+	order.custom_minimum_size.y=48
+	order.select(stock_order)
+	order.item_selected.connect(func(index: int) -> void:
+		stock_order=index
+		stock_page=0
+		render())
+	content.add_child(order)
 	var list := column(content)
 	var refresh := func() -> void:
 		for child: Node in list.get_children():
@@ -835,42 +891,53 @@ func storage_page() -> void:
 		var lots := stock_lots(["seeds","crops","ingredients","recipes","supplies"])
 		if sort_stock:
 			lots.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return lot_title(a).nocasecmp_to(lot_title(b)) < 0)
+		if stock_order==1:
+			lots.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.quality)>int(b.quality))
+		elif stock_order==2:
+			lots.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return stock_value(a)>stock_value(b))
+		elif stock_order==3:
+			lots=lots.filter(func(lot: Dictionary) -> bool: return stock_favorite(lot))
 		lots=lots.filter(func(lot: Dictionary) -> bool:
 			return (stock_filter.is_empty() or lot.kind==stock_filter) and (query.is_empty() or lot_title(lot).to_lower().contains(query.to_lower())))
 		stock_page=clampi(stock_page,0,maxi(0,(lots.size()-1)/15))
 		if lots.size()>15:
-			var pages:=row(list)
-			button(pages,"‹",func() -> void:
+			pager(list,stock_page+1,ceili(lots.size()/15.0),func() -> void:
 				stock_page-=1
-				render())
-			note(pages,"%d/%d" % [stock_page+1,ceili(lots.size()/15.0)])
-			button(pages,"›",func() -> void:
+				render(),func() -> void:
 				stock_page+=1
 				render())
+		var items:=GridContainer.new()
+		items.columns=3 if stock_compact else 2
+		items.mouse_filter=Control.MOUSE_FILTER_PASS
+		items.add_theme_constant_override("h_separation",8)
+		items.add_theme_constant_override("v_separation",8)
+		list.add_child(items)
 		for lot: Dictionary in lots.slice(stock_page*15,stock_page*15+15):
-			var panel := card(list,paper)
-			var actions := row(panel)
+			var panel := card(items,accent if int(lot.uid) in selected_stock else paper)
+			panel.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var actions: VBoxContainer=panel
 			if lot.kind in ["crops","recipes"]:
-				var drawing := artwork(actions,"jar" if lot.kind == "recipes" else "crop",50)
+				var drawing := artwork(actions,"jar" if lot.kind == "recipes" else "crop",48 if stock_compact else 94)
 				drawing.custom_minimum_size.x = 56
 				drawing.filled = 3
 				var crop: String = lot.crop if lot.kind == "recipes" else lot.id
 				drawing.variant = crop
 				drawing.tint = Color.html(game.catalog.row("crops",crop).get("color","719646"))
 			elif lot.kind in ["seeds","ingredients","supplies"]:
-				var drawing := artwork(actions,"seed" if lot.kind == "seeds" else "ingredient",50)
+				var drawing := artwork(actions,"seed" if lot.kind == "seeds" else "ingredient",48 if stock_compact else 94)
 				drawing.custom_minimum_size.x = 56
 				drawing.variant = lot.id
 				if lot.kind == "seeds": drawing.tint = Color.html(game.catalog.row("crops",lot.id).color)
-			caption(actions,lot_title(lot),20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button(panel,trx("О предмете","Item details"),item_details.bind(lot))
-			if lot.kind in ["crops","recipes"]:
-				button(panel,trx("Под защитой · снять","Protected · unlock") if lot.locked else trx("Защитить","Protect"),func() -> void:
-					if not game.state.buyer.is_empty() and int(game.state.buyer.uid) == int(lot.uid):
-						game.state.buyer = {}
-					lot.locked = not lot.locked
-					game.commit())
-		if list.get_child_count() == 0:
+			caption(actions,("★ " if stock_favorite(lot) else "")+lot_title(lot),17 if stock_compact else 20)
+			var cultivar: String=lot.crop if lot.kind=="recipes" else lot.id
+			if lot.kind in ["crops","recipes","seeds"] and not stock_compact:
+				rarity_stamp(panel,game.catalog.row("crops",cultivar).get("rarity","Common"))
+			if lot.locked: note(panel,trx("Под защитой","Protected"))
+			if stock_selection:
+				button(panel,trx("Выбрано","Selected") if int(lot.uid) in selected_stock else trx("Выбрать","Select"),toggle_stock.bind(int(lot.uid)))
+			else:
+				button(panel,trx("О предмете","Item details"),item_details.bind(lot))
+		if items.get_child_count() == 0:
 			note(list,trx("Здесь появятся покупки, урожай и готовые соления.","Purchases, harvests, and finished jars appear here.") if query.is_empty() and stock_filter.is_empty() else trx("Нет подходящих запасов.","No matching stock."))
 	filters.item_selected.connect(func(index: int) -> void:
 		stock_filter = kinds[index]
@@ -892,11 +959,13 @@ func coin_field(parent: Node, initial: int) -> SpinBox:
 
 func market_page() -> void:
 	caption(content,trx("Рынок","Market"),32)
+	painted_hero(content,"market-square",155)
 	note(content,trx("Репутация · %d","Reputation · %d") % game.state.reputation)
 	var buyer: Dictionary = game.state.buyer
 	if not buyer.is_empty():
-		var panel := card(content,accent)
-		var portrait := artwork(panel,"buyer",112)
+		var panel := card(content,Color("#eee2ee") if buyer.type=="violet" and not game.state.settings.dark else accent)
+		var portrait := artwork(panel,"buyer",152)
+		soft_enter(portrait,0.22)
 		portrait.variant = buyer.type
 		if buyer.type == "neighbor" and int(buyer.end) % 7 == 0:
 			note(panel,trx("«Не рассказывайте банкам, но я предпочитаю хрустящие».","“Don't tell the jars, but I prefer crunchy ones.”"))
@@ -906,7 +975,14 @@ func market_page() -> void:
 		var lot := Game.I.get_lot(game.state,int(buyer.uid))
 		note(panel,trx("Хочу %s · партия %d шт.","I’m looking for %s · %d units") % [item(lot.kind,lot.id),buyer.qty])
 		caption(panel,trx("Могу дать %d монет.","I can offer %d coins.") % buyer.offer if not buyer.counter else trx("Дороговато. Как насчёт %d монет?","A little steep. How about %d coins?") % buyer.offer)
-		var patience := note(panel,"")
+		var conversation:=card(panel,paper)
+		var patience := note(conversation,"")
+		var patience_bar:=ProgressBar.new()
+		patience_bar.custom_minimum_size.y=8
+		patience_bar.show_percentage=false
+		patience_bar.max_value=maxi(3,int(buyer.patience))
+		patience_bar.value=int(buyer.patience)
+		conversation.add_child(patience_bar)
 		var refresh := func() -> void: patience.text = trx("Терпение %d · до ухода %d с","Patience %d · leaves in %d s") % [buyer.patience,maxi(0,int(buyer.end)-game.now)]
 		live.append(refresh)
 		refresh.call()
@@ -971,6 +1047,10 @@ func market_page() -> void:
 
 func shop_view() -> void:
 	caption(content,trx("Лавка","Supply shop"),32)
+	var display:=card(content,accent)
+	painted_hero(display,"market-square" if shop_page in [0,1] else "workshop",110)
+	var show_piece:=artwork(display,["seed","ingredient","ingredient","tool"][shop_page],46)
+	show_piece.variant=["garden","dill","fertilizer","steel"][shop_page]
 	button(content,trx("Корзина","Cart"),beyond.cart)
 	var selector := OptionButton.new()
 	selector.fit_to_longest_item = false
@@ -1016,10 +1096,18 @@ func shop_entry(kind: String,id: String,title: String,summary: String,locked: bo
 	var subject := {"seeds":"seed","supplies":"ingredient","ingredients":"ingredient","vessels":"jar","greenhouse":"greenhouse","planter":"tool","soil":"bed","irrigation":"tool"}.get(kind,"") as String
 	if not subject.is_empty():
 		var drawing := artwork(line,subject,46)
-		drawing.custom_minimum_size.x = 58
+		drawing.custom_minimum_size.x = 73
+		drawing.custom_minimum_size.y=65
 		drawing.variant = id
 		if kind == "seeds": drawing.tint = Color.html(game.catalog.row("crops",id).color)
-	caption(line,title,21).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var summary_box:=column(line)
+	summary_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	caption(summary_box,title,21)
+	if kind=="seeds":
+		var seed: Dictionary=game.catalog.row("crops",id)
+		rarity_stamp(summary_box,seed.get("rarity","Common"))
+		var owned:=Game.I.find(game.state,"seeds",id)
+		note(summary_box,trx("На складе: %d","In storage: %d") % int(owned.get("qty",0)))
 	button(line,trx("Купить · %d","Buy · %d") % game.price(kind,id),func() -> void:
 		var bought := game.buy(kind,id)
 		if bought: audio.effect("purchase","effects")
@@ -1068,13 +1156,22 @@ func book_date(section: String,id: String) -> int:
 
 func show_book() -> void:
 	var box := open_panel(trx("Коллекция","Collection"))
+	var cover:=card(box,accent)
+	painted_hero(cover,"cucumber-garden",112)
+	caption(cover,trx("Полевой альбом","Field album"),25)
 	var discovered := 0
 	var total := 0
 	for section: String in GLOSSARY:
 		for id: String in book_entries(section):
 			total += 1
 			if book_date(section,id)>=0: discovered += 1
-	note(box,trx("Открыто %d из %d · %d%%","Discovered %d of %d · %d%%") % [discovered,total,roundi(float(discovered)*100/total)])
+	note(cover,trx("Открыто %d из %d · %d%%","Discovered %d of %d · %d%%") % [discovered,total,roundi(float(discovered)*100/total)])
+	var progress:=ProgressBar.new()
+	progress.custom_minimum_size.y=8
+	progress.show_percentage=false
+	progress.max_value=total
+	progress.value=discovered
+	cover.add_child(progress)
 	var picker := OptionButton.new()
 	picker.custom_minimum_size.y = 52
 	picker.fit_to_longest_item = false
@@ -1083,6 +1180,7 @@ func show_book() -> void:
 	picker.select(GLOSSARY.find(book_section))
 	box.add_child(picker)
 	picker.item_selected.connect(func(index: int) -> void:
+		audio.effect("page","interface")
 		book_section = GLOSSARY[index]
 		book_page=0
 		show_book())
@@ -1098,12 +1196,9 @@ func show_book() -> void:
 	note(box,trx("Раздел · %d%%","Section · %d%%") % roundi(float(known_count)*100/maxi(1,entries.size())))
 	book_page=clampi(book_page,0,maxi(0,(public_entries.size()-1)/12))
 	if public_entries.size()>12:
-		var pages:=row(box)
-		button(pages,"‹",func() -> void:
+		pager(box,book_page+1,ceili(public_entries.size()/12.0),func() -> void:
 			book_page-=1
-			show_book())
-		note(pages,"%d/%d" % [book_page+1,ceili(public_entries.size()/12.0)])
-		button(pages,"›",func() -> void:
+			show_book(),func() -> void:
 			book_page+=1
 			show_book())
 	for id: String in public_entries.slice(book_page*12,book_page*12+12):
@@ -1119,6 +1214,7 @@ func show_book() -> void:
 					crop_art.tint = Color.html(spec.color)
 					crop_art.variant = id
 					crop_art.crop_pattern=int(spec.get("pattern",0))
+					rarity_stamp(panel,spec.get("rarity","Common"))
 					if spec.has("description"): note(panel,spec.description[int(game.state.settings.english)])
 					if id == "purple": note(panel,trx("Secret · Будто внутри дремлет закат.","Secret · As if a sunset were sleeping inside."))
 					note(panel,trx("Рост %d с · урожай %d","Growth %d s · yield %d") % [spec.seconds,spec.yield])
@@ -1132,25 +1228,36 @@ func show_book() -> void:
 				"buyers": artwork(panel,"buyer",62).variant = id
 				"mutations": artwork(panel,"crop",54).tint = Color.html(spec.color)
 		else:
-			caption(panel,trx("? · Не открыто","? · Undiscovered"),19,muted)
+			var silhouette:=artwork(panel,"crop" if book_section in ["crops","tomatoes","seeds","mutations"] else "jar",54)
+			silhouette.tomato=book_section=="tomatoes"
+			silhouette.empty_book=true
+			caption(panel,trx("Не открыто","Undiscovered"),19,muted)
 			if book_section == "secrets": note(panel,spec.hint[int(game.state.settings.english)])
 
 func settings() -> void:
 	var box := open_panel(trx("Настройки","Settings"))
+	caption(box,trx("Оформление","Appearance"),20)
+	button(box,trx("Графика и частота кадров","Graphics and frame rate"),graphics_panel)
+	button(box,trx("Предпросмотр тем","Theme preview"),visual_themes)
 	button(box,trx("English","Русский"),set_option.bind("english"))
 	button(box,trx("Переключить тему","Switch theme"),set_option.bind("dark"))
 	if Game.Secrets.story(game.state) >= 4:
 		button(box,trx("Фиолетовая тема","Violet theme"),set_option.bind("purple"))
 	button(box,trx("Анимация · %s","Animation · %s") % yes_no(game.state.settings.motion),set_option.bind("motion"))
+	caption(box,trx("Доступность и управление","Accessibility and controls"),20)
 	button(box,trx("Обучение заново","Replay tutorial"),func() -> void:
 		game.state.tutorial = 0
 		close_panel()
 		switch_tab(0)
 		game.persist())
 	button(box,trx("Вибрация · %s","Haptics · %s") % yes_no(game.state.settings.haptics),set_option.bind("haptics"))
+	caption(box,trx("Звук","Audio"),20)
 	button(box,trx("Звук · %s","Sound · %s") % yes_no(game.state.settings.sound),set_option.bind("sound"))
 	button(box,trx("Громкость","Volume"),sound_settings)
+	caption(box,trx("Профиль","Profile"),20)
 	button(box,trx("Сохранения и резервные копии","Saves and backups"),beyond.backups)
+	if exit_to_title.has_connections():
+		button(box,trx("Главное меню","Main menu"),leave_game)
 	button(box,trx("Настроить вкладки","Customize tabs"),beyond.navigation)
 	if beyond.owner():
 		button(box,"Developer menu",beyond.developer)
@@ -1286,7 +1393,7 @@ func mass_seeds() -> void:
 	for lot: Dictionary in seeds:
 		button(box,lot_title(lot),farm_mass.bind("plant",lot.id),true)
 
-func buff_strip() -> void:
+func buff_strip(parent: Node) -> void:
 	if game.state.buffs.is_empty():
 		return
 	var strip := GridContainer.new()
@@ -1294,8 +1401,8 @@ func buff_strip() -> void:
 	strip.mouse_filter = Control.MOUSE_FILTER_PASS
 	strip.add_theme_constant_override("h_separation",6)
 	strip.add_theme_constant_override("v_separation",6)
-	content.add_child(strip)
-	for key: String in game.state.buffs:
+	parent.add_child(strip)
+	for key: String in game.state.buffs.keys().slice(0,3):
 		var effect := button(strip,"",show_buffs.bind(key))
 		effect.icon = icon(key)
 		effect.add_theme_color_override("icon_normal_color",ink)
@@ -1305,6 +1412,9 @@ func buff_strip() -> void:
 		var refresh := func() -> void: effect.text = clock_text(Game.Buffs.deadline(game.state,key)-game.now)
 		live.append(refresh)
 		refresh.call()
+
+	if game.state.buffs.size()>3:
+		button(strip,"+%d" % (game.state.buffs.size()-3),show_buffs)
 
 func clock_text(seconds: int) -> String:
 	var t := maxi(0,seconds)
@@ -1367,6 +1477,21 @@ func item_details(lot: Dictionary) -> void:
 			note(box,trx("Добавка для рассола. Используется в мастерской.","A brine ingredient used in the kitchen."))
 		"supplies":
 			note(box,trx("Улучшает грядку и активирует усиление урожая.","Improves a bed and activates a harvest boost."))
+	var favorite:=stock_favorite(lot)
+	button(box,trx("Убрать из избранного","Remove favorite") if favorite else trx("В избранное","Favorite"),func() -> void:
+		var values: Array=game.state.settings.get("stock_favorites",[])
+		var key:=stock_key(lot)
+		if values.has(key): values.erase(key)
+		else: values.append(key)
+		game.state.settings.stock_favorites=values
+		game.commit()
+		item_details(lot))
+	if lot.kind in ["crops","recipes"]:
+		button(box,trx("Снять защиту","Unlock") if lot.locked else trx("Защитить","Protect"),func() -> void:
+			if not game.state.buyer.is_empty() and int(game.state.buyer.uid)==int(lot.uid): game.state.buyer={}
+			lot.locked=not lot.locked
+			game.commit()
+			item_details(lot))
 
 func farm_seeds() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -1456,7 +1581,7 @@ func sound_settings() -> void:
 			game.state.settings[key] = value
 			if key == "ambience" and value > 0.5: game.state.setting_traces.ambience = true
 			label.text = "%s · %d%%" % [controls[key],roundi(value*100)]
-			audio.configure(game.state.settings,tab == 0,game.state.event.id,area,tab == 5))
+			audio.configure(game.state.settings,tab == 0,game.state.event.id,area,tab == 5,tab))
 		slider.drag_ended.connect(func(_changed: bool) -> void: game.persist())
 
 func reveal_violet() -> void:
@@ -1465,8 +1590,143 @@ func reveal_violet() -> void:
 	var specimen := artwork(light,"crop",200)
 	specimen.variant = "purple"
 	specimen.tint = Color("#9c56cd")
-	note(box,trx("Secret · Будто внутри дремлет закат.","Secret · As if a sunset were sleeping inside."))
+	rarity_stamp(box,"Secret")
+	note(box,trx("Будто внутри дремлет закат.","As if a sunset were sleeping inside."))
 	note(box,trx("В коллекции появилась новая запись.","A new entry has appeared in the collection."))
 	if game.state.settings.motion:
 		specimen.modulate = Color(1,1,1,0.0)
 		create_tween().tween_property(specimen,"modulate",Color.WHITE,0.85).set_trans(Tween.TRANS_SINE)
+
+func leave_game() -> void:
+	game.advance(game.read_time())
+	if game.persist():
+		exit_to_title.emit()
+	else:
+		finish(false,"",false)
+
+func wallet_details() -> void:
+	var box:=open_panel(trx("Кошелёк","Wallet"))
+	caption(box,trx("%d монет","%d coins") % int(game.state.coins))
+	caption(box,trx("%d алмазов","%d diamonds") % int(game.state.diamonds))
+	note(box,trx("Ур. %d · %d XP","Lv. %d · %d XP") % [game.level(),game.state.xp])
+	button(box,trx("Прогресс и награды","Progress and rewards"),beyond.progression)
+
+func notification_panel() -> void:
+	var box := open_panel(trx("Уведомления","Notifications"))
+	if notifications.is_empty(): note(box,trx("Новых уведомлений пока нет.","No new notifications."))
+	for message: String in notifications:
+		note(card(box,paper),message)
+
+func graphics_panel() -> void:
+	var box:=open_panel(trx("Графика","Graphics"))
+	var quality:=OptionButton.new()
+	for text: String in [trx("Низкие","Low"),trx("Средние","Medium"),trx("Высокие","High"),trx("Максимальные","Maximum")]:
+		quality.add_item(text)
+	quality.custom_minimum_size.y=50
+	quality.select(clampi(int(game.state.settings.get("graphics",2)),0,3))
+	quality.item_selected.connect(func(index: int) -> void:
+		game.state.settings.graphics=index
+		game.commit())
+	box.add_child(quality)
+	var fps:=OptionButton.new()
+	fps.custom_minimum_size.y=50
+	for value: int in [30,60,90,120]:
+		fps.add_item("%d FPS" % value,value)
+	var desired:=int(game.state.settings.get("max_fps",60))
+	fps.select(maxi(0,fps.get_item_index(desired)))
+	fps.item_selected.connect(func(index: int) -> void:
+		var rate:=fps.get_item_id(index)
+		game.state.settings.max_fps=rate
+		Engine.max_fps=rate
+		game.persist())
+	box.add_child(fps)
+	button(box,trx("Частицы · %s","Particles · %s") % yes_no(game.state.settings.get("particles",true)),func() -> void:
+		game.state.settings.particles=not game.state.settings.get("particles",true)
+		game.commit()
+		graphics_panel())
+
+func visual_themes() -> void:
+	var box:=open_panel(trx("Темы интерфейса","Interface themes"))
+	var names := {"":trx("Классическая","Classic"),"black":"AMOLED Black","night":trx("Космос","Orbit"),"neon":trx("Киберпанк","Cyberpunk"),"terminal":trx("Терминал","Terminal"),"snow":trx("Зима","Winter"),"zen":trx("Японский сад","Zen garden")}
+	for key: String in names:
+		var swatches := ArtStyle.palette({"ui_style":key},1)
+		var preview := card(box,swatches.bg)
+		var title := caption(preview,names[key],24,swatches.ink)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var sample := row(preview)
+		for color: Color in [swatches.paper,swatches.soft,swatches.main,swatches.ink]:
+			var chip := Panel.new()
+			chip.custom_minimum_size.y=50
+			chip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			chip.add_theme_stylebox_override("panel",ArtStyle.flat(color,12,0,swatches.line))
+			sample.add_child(chip)
+		button(preview,trx("Применить","Apply"),func() -> void:
+			game.state.settings.ui_style=key
+			game.state.settings.purple=false
+			game.commit()
+			visual_themes())
+
+func painted_hero(parent: Node,asset: String,height: int) -> Control:
+	var painting:=Painting.new()
+	painting.art=asset
+	painting.custom_minimum_size.y=height
+	painting.motion=game.state.settings.motion
+	painting.particles=game.state.settings.get("particles",true)
+	painting.density=clampi(int(game.state.settings.get("graphics",2)),0,3)
+	painting.shade=0.22
+	if game.state.settings.dark:
+		painting.wash=Color(0.13,0.18,0.22,0.15)
+	parent.add_child(painting)
+	return painting
+
+func soft_enter(control: Control,duration := 0.19) -> void:
+	if not game.state.settings.motion: return
+	control.modulate.a=0.58
+	create_tween().tween_property(control,"modulate:a",1.0,duration).set_trans(Tween.TRANS_CUBIC)
+
+func rarity_stamp(parent: Node,rarity: String) -> void:
+	var color := Color.html(ArtStyle.RARITIES.get(rarity,"607454"))
+	if game.state.settings.dark: color=color.lightened(0.42)
+	var names := {"Common":"Обычный","Uncommon":"Необычный","Rare":"Редкий","Epic":"Эпический","Legendary":"Легендарный","Mythic":"Мифический","Divine":"Божественный","Secret":"Тайный"}
+	caption(parent,trx(names.get(rarity,rarity),rarity),14,color)
+
+
+func stock_key(lot: Dictionary) -> String:
+	return "%s/%s/%s" % [lot.kind,lot.id,lot.mutation]
+
+func stock_favorite(lot: Dictionary) -> bool:
+	return game.state.settings.get("stock_favorites",[]).has(stock_key(lot))
+
+func stock_value(lot: Dictionary) -> int:
+	return Game.Market.value(game.state,game.catalog,lot,game.now) if lot.kind in ["crops","recipes"] else 0
+
+func toggle_stock(id: int) -> void:
+	if selected_stock.has(id): selected_stock.erase(id)
+	else: selected_stock.append(id)
+	render()
+
+func protect_selected() -> void:
+	var changed:=0
+	for id: int in selected_stock:
+		var lot:=Game.I.get_lot(game.state,id)
+		if not lot.is_empty() and lot.kind in ["crops","recipes"] and not lot.locked:
+			if not game.state.buyer.is_empty() and int(game.state.buyer.uid)==id: game.state.buyer={}
+			lot.locked=true
+			changed+=1
+	selected_stock.clear()
+	stock_selection=false
+	finish(true,trx("Защищено партий: %d","Protected lots: %d") % changed)
+
+
+func pager(parent: Node,current: int,total: int,previous: Callable,next: Callable) -> HBoxContainer:
+	var pages:=row(parent,9)
+	var left:=button(pages,"‹",previous)
+	left.disabled=current<=1
+	var label:=note(pages,"%d / %d" % [current,total])
+	label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	label.custom_minimum_size.x=75
+	var right:=button(pages,"›",next)
+	right.disabled=current>=total
+	return pages

@@ -24,6 +24,8 @@ godot --path .
 ```sh
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script tests/game_test.gd
+godot --headless --path . --script tests/beyond_test.gd
+godot --headless --path . --script tests/art_test.gd
 godot --headless --path . --quit-after 45
 ```
 
@@ -31,15 +33,15 @@ godot --headless --path . --quit-after 45
 При ограничениях на запись в домашний каталог укажите доступные
 `XDG_CONFIG_HOME`, `XDG_DATA_HOME` и `XDG_CACHE_HOME`.
 
-## Android 2.0.0
+## Android 2.1.0
 
 | Сборка | Файл | Package ID |
 | --- | --- | --- |
-| Обычная | `build/Pickle-Inc-v2.0.0-universal.apk` | `com.pickleinc.game` |
-| Для владельца | `build/Pickle-Inc-v2.0.0-owner.apk` | `com.pickleinc.game.owner` |
+| Обычная | `build/Pickle-Inc-v2.1.0-universal.apk` | `com.pickleinc.game` |
+| Для владельца | `build/Pickle-Inc-v2.1.0-owner.apk` | `com.pickleinc.game.owner` |
 
 Обе сборки рассчитаны на ARM64, ARMv7, x86 и x86-64, имеют versionCode
-20000 и debug-подпись предыдущей сборки. Обычная версия сохраняет
+20100 и debug-подпись предыдущей сборки. Обычная версия сохраняет
 идентификатор приложения и читает старые сохранения. Версия владельца
 ставится рядом и имеет свой каталог данных. Перенос между ними выполняется
 через файл резервной копии. Только сборка владельца включает Developer Menu
@@ -53,11 +55,40 @@ Android Platform-Tools и Build-Tools 36.0.0. Настройте пути и п�
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script tests/game_test.gd
 godot --headless --path . --script tests/beyond_test.gd
+godot --headless --path . --script tests/art_test.gd
 mkdir -p build
-godot --headless --path . --export-debug Android build/Pickle-Inc-v2.0.0-universal.apk
-godot --headless --path . --export-debug "Android Owner" build/Pickle-Inc-v2.0.0-owner.apk
-adb install -r build/Pickle-Inc-v2.0.0-universal.apk
+godot --headless --path . --export-debug Android build/Pickle-Inc-v2.1.0-universal.apk
+godot --headless --path . --export-debug "Android Owner" build/Pickle-Inc-v2.1.0-owner.apk
+adb install -r build/Pickle-Inc-v2.1.0-universal.apk
 ```
+
+## Art & Interface Update
+
+Главное меню показывает текущую ферму и открывает существующий прогресс
+через «Продолжить». «Новая игра» создаёт отдельный профиль в свободном
+слоте. «Загрузить сохранение» предлагает открыть другую ферму или
+импортировать независимую копию. Старое сохранение остаётся первым профилем.
+
+Кошелёк показывает точную сумму при нажатии на баланс. Настройки графики
+управляют частотой кадров и частицами. Темы интерфейса можно менять
+отдельно от тем фермы. В мастерской доступны компактные карточки и
+сортировка по готовности, на складе — крупная или компактная сетка.
+
+[Художественное направление](ART_DIRECTION.md) · [Ресурсы](ASSET_MANIFEST.md).
+Портретный визуальный прогон можно воспроизвести в графическом Godot:
+
+```sh
+godot --path . --script tests/visual_audit.gd -- /tmp/pickle-tall tall
+godot --path . --script tests/visual_audit.gd -- /tmp/pickle-compact compact
+```
+
+Проверены 18 экранов в форматах 540 × 1170 (русский) и 540 × 960
+(английский). В нагрузочном прогоне Godot на Linux использовалось 240
+грядок, 320 партий и 2400 позиций склада. При открытии последней
+страницы до следующего кадра медиана составила около 23 мс на ферме,
+94 мс в мастерской и 45 мс на складе. Это замер без графического вывода.
+Частота кадров, вырезы, жесты, звук и установка поверх предыдущей версии
+на Samsung Galaxy S26 Ultra требуют проверки на устройстве.
 
 ## Перенос прогресса
 
