@@ -1,5 +1,6 @@
 extends RefCounted
 
+const World = preload("res://scripts/world/world.gd")
 const Secrets = preload("res://scripts/core/secrets.gd")
 const Buffs = preload("res://scripts/core/buffs.gd")
 const I = preload("res://scripts/core/inventory.gd")
@@ -9,11 +10,16 @@ static func value(state: Dictionary, catalog: RefCounted, lot: Dictionary, now :
 	var crop: String = lot.crop if lot.kind == "recipes" else lot.id
 	var base := float(catalog.row("crops", crop).get("value", 1))
 	if lot.kind == "recipes":
-		base *= float(catalog.row("recipes", lot.id).factor)
+		var product: Dictionary=catalog.row("recipes",lot.id)
+		var multiplier:=float(product.factor)
+		if not product.get("secret",false) and not catalog.row("crops",crop).get("secret",false) and lot.mutation=="" and multiplier>2.15:
+			multiplier=2.15+(multiplier-2.15)*0.80
+		base*=multiplier
 	base *= 0.5 + float(lot.quality)/100.0
 	base *= float(catalog.row("mutations", lot.mutation).get("factor", 1.0))
 	if state.event.id == "festival":
 		base *= 1.25
+	if state.event.id == "tomato_fair" and World.crop_family(catalog,crop)=="tomato": base *= 1.19
 	var moment := int(state.get("saved",0)) if now < 0 else now
 	if Buffs.active(state,"market",moment):
 		base *= 1.25
@@ -34,12 +40,15 @@ static func find_buyer(state: Dictionary, catalog: RefCounted, lot: Dictionary, 
 		id = "violet"
 	elif lot.kind == "recipes" and lot.id == "whisper":
 		id = "archivist"
+	if World.crop_family(catalog,crop)=="tomato":
+		id = "sauce_chef" if lot.kind=="recipes" else "baker"
 	Secrets.visitor(state,id,now)
 	var spec: Dictionary = catalog.row("buyers", id)
 	if Buffs.active(state,"bulk",now) and rng.randf() < 0.70:
 		qty = mini(int(lot.qty),qty+1)
+	var trust:=minf(0.10,float(state.sales.get(id,0))*0.012)
 	var fair := value(state, catalog, lot, now) * qty
-	state.buyer = {"type":id,"uid":lot.uid,"qty":qty,"offer":maxi(1,roundi(fair*0.85)),"max":roundi(fair*(float(spec.factor)+minf(0.22,float(state.reputation)*0.006))),"patience":int(spec.patience)+(2 if Buffs.active(state,"patience",now) else 0),"end":now+120,"counter":false}
+	state.buyer = {"type":id,"uid":lot.uid,"qty":qty,"offer":maxi(1,roundi(fair*0.85)),"max":roundi(fair*(float(spec.factor)+minf(0.22,float(state.reputation)*0.006)+trust)),"family":World.crop_family(catalog,crop),"product":lot.id,"patience":int(spec.patience)+(2 if Buffs.active(state,"patience",now) else 0),"end":now+120,"counter":false}
 	if not state.discoveries.has("buyers/" + id):
 		state.discoveries["buyers/" + id] = now
 	return true
@@ -57,6 +66,11 @@ static func sell(state: Dictionary, now: int) -> bool:
 	var buyer_type: String = buyer.type
 	state.sales[buyer_type] = int(state.sales.get(buyer_type,0)) + 1
 	Secrets.sale(state,buyer_type,now)
+	if buyer.get("family","cucumber")=="tomato" and lot.kind=="recipes":
+		state.tomato_sales = int(state.get("tomato_sales",0))+1
+	var history: Array = state.get("trade_history",[])
+	history.append({"item":lot.id,"buyer":buyer_type,"qty":int(buyer.qty),"coins":int(buyer.offer),"time":now})
+	if history.size()>80: history.pop_front()
 	state.buyer = {}
 	return true
 

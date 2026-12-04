@@ -33,6 +33,7 @@ EFFECTS = {
     "secret": (.63, [330, 440, 698, 880], .02, 0, 3),
     "mutation": (.53, [294, 440, 587], .12, 220, 3),
     "visitor": (.42, [330, 493, 590], .03, 0, 4),
+    "land": (.31, [185, 290, 390], .67, -115, 6),
     "purple": (1.05, [293.66, 440, 587.33, 698.46, 880], .02, 0, 3),
 }
 
@@ -89,8 +90,8 @@ def music():
     write("music", samples)
 
 
-def ambience(rain):
-    rng = random.Random(96 if rain else 93)
+def ambience(rain, setting="farm"):
+    rng = random.Random(96 if rain else setting)
     smooth = 0.0
     length = 18
     for i in range(length * RATE):
@@ -99,6 +100,10 @@ def ambience(rain):
         smooth = smooth * .974 + noise * .026
         wind = smooth * (.14 + .035 * math.sin(TAU * t / 9))
         sound = wind + (.05 * noise if rain else .007 * noise)
+        if setting == "town":
+            sound += .018 * math.sin(TAU * 196 * t) * max(0, math.sin(TAU * t / 3))**7
+        elif setting == "tomato":
+            sound += .009 * math.sin(TAU * 1820 * t) * max(0, math.sin(TAU * t * 5))**4
         if not rain:
             for start, frequency in [(2.6, 1320), (2.96, 1080), (9.7, 1460), (14.5, 1250)]:
                 chirp = t - start
@@ -115,3 +120,5 @@ if __name__ == "__main__":
     music()
     write("farm", ambience(False))
     write("rain", ambience(True))
+    write("town", ambience(False, "town"))
+    write("tomato", ambience(False, "tomato"))

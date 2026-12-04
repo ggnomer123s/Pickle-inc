@@ -31,7 +31,7 @@ static func activate(state: Dictionary, catalog: RefCounted, id: String, source:
 	state.buffs[id] = {"end":end,"source":source}
 	var jobs: Array = []
 	match id:
-		"growth": jobs = state.beds
+		"growth": jobs = state.beds + state.get("tomato_beds",[])
 		"brine": jobs = state.batches
 	for job: Dictionary in jobs:
 		if not job.is_empty() and int(job.end) > now:

@@ -8,16 +8,23 @@ var motion := true
 var variant := ""
 var effect := ""
 var effect_amount := 0.0
+var farm_colors: Dictionary = {}
+var tomato := false
+var crop_pattern := 0
+var pot_trait := ""
+var decorations: Array[String] = []
 var tint := Color("#719646")
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 func _draw() -> void:
-	var ratio := minf(size.x / 480.0, size.y / 148.0) if subject == "farm" else minf(size.x / 120.0, size.y / 90.0)
+	var ratio := minf(size.x / 480.0, size.y / 148.0) if subject in ["farm","town"] else minf(size.x / 120.0, size.y / 90.0)
 	draw_set_transform(size * 0.5, 0.0, Vector2(ratio,ratio))
 	match subject:
 		"farm": landscape()
+		"town": town_art()
+		"building": building(Vector2.ZERO,variant.length())
 		"bed":
 			bed()
 			bed_effect()
@@ -36,8 +43,8 @@ func landscape() -> void:
 	for x: float in [-161.0,39.0]:
 		draw_line(Vector2(x-13,-30),Vector2(x+15,-30),Color("#f6efda"),4,true)
 		draw_circle(Vector2(x,-33),7,Color("#f6efda"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-240,66),Vector2(-240,28),Vector2(-183,-13),Vector2(-125,-20),Vector2(-78,-8),Vector2(1,31),Vector2(64,17),Vector2(138,-3),Vector2(212,7),Vector2(240,25),Vector2(240,66)]),Color("#a8b982"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-240,66),Vector2(-240,48),Vector2(-124,45),Vector2(-36,29),Vector2(34,21),Vector2(137,34),Vector2(240,66)]),Color("#839963"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-240,66),Vector2(-240,28),Vector2(-183,-13),Vector2(-125,-20),Vector2(-78,-8),Vector2(1,31),Vector2(64,17),Vector2(138,-3),Vector2(212,7),Vector2(240,25),Vector2(240,66)]),Color.html(farm_colors.get("hills","a8b982")))
+	draw_colored_polygon(PackedVector2Array([Vector2(-240,66),Vector2(-240,48),Vector2(-124,45),Vector2(-36,29),Vector2(34,21),Vector2(137,34),Vector2(240,66)]),Color.html(farm_colors.get("land","839963")))
 	draw_rect(Rect2(-58,-16,71,59),Color("#e9bf83"))
 	draw_colored_polygon(PackedVector2Array([Vector2(-69,-12),Vector2(-23,-48),Vector2(24,-12)]),Color("#a45743"))
 	draw_rect(Rect2(-32,8,18,35),Color("#865943"))
@@ -49,12 +56,19 @@ func landscape() -> void:
 		draw_circle(center + Vector2(-5,-4),9,Color("#6d905c"))
 	for index: int in range(4):
 		var x := -195.0 + index * 42.0
-		draw_line(Vector2(x,67),Vector2(x+25,43),Color("#cab077"),3.0,true)
+		draw_line(Vector2(x,67),Vector2(x+25,43),Color.html(farm_colors.get("path","cab077")),3.0,true)
+	for index: int in range(decorations.size()):
+		decor(decorations[index],Vector2(-160+154*index,37))
 
 func bed() -> void:
-	draw_colored_polygon(PackedVector2Array([Vector2(-54,11),Vector2(-39,-11),Vector2(41,-11),Vector2(55,11),Vector2(52,25),Vector2(-51,25)]),Color("#9f704f"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-48,10),Vector2(-36,-7),Vector2(38,-7),Vector2(49,10)]),Color("#674b39") if wet else Color("#79553c"))
-	for index: int in range(5):
+	draw_colored_polygon(PackedVector2Array([Vector2(-54,11),Vector2(-39,-11),Vector2(41,-11),Vector2(55,11),Vector2(52,25),Vector2(-51,25)]),Color.html(farm_colors.get("bed","9f704f")))
+	var dirt := Color("#674b39") if wet else Color("#79553c")
+	if growth>0 and pot_trait in ["purple","fire","crystal","space","gold","sun","dry","wet"]:
+		dirt=dirt.lerp(tint,0.34)
+		for x: float in [-40.0,41.0]:
+			draw_circle(Vector2(x,-7),4, tint.lightened(0.28))
+	draw_colored_polygon(PackedVector2Array([Vector2(-48,10),Vector2(-36,-7),Vector2(38,-7),Vector2(49,10)]),dirt)
+	for index: int in range(4+crop_pattern%4):
 		var x := -30.0 + index*15
 		draw_line(Vector2(x-4,7),Vector2(x+2,-4),Color("#a17c57"),1.6,true)
 	if growth <= 0.0:
@@ -84,6 +98,9 @@ func bed() -> void:
 			draw_circle(Vector2(x+7,9),2.4,Color("#86a9a4"))
 
 func pickle(position: Vector2, angle: float, factor: float) -> void:
+	if tomato or variant.begins_with("tomato_") or variant=="glass_tomato":
+		tomato_art(position,factor)
+		return
 	var span := float({"garden":15,"gherkin":10,"long":22,"white":16,"lemon_crop":10,"fire":17,"crystal":16,"gold":17,"space":19,"mythic":12,"mint":13,"amber":15,"dusk":18,"purple":18}.get(variant,15))*factor
 	var radius := (7.5 if variant in ["lemon_crop","purple"] else 5.8)*factor
 	if variant == "purple":
@@ -203,3 +220,51 @@ func tool() -> void:
 	draw_line(Vector2(-18,14),Vector2(13,-18),Color("#9b724d"),5.0,true)
 	draw_colored_polygon(PackedVector2Array([Vector2(-25,6),Vector2(-8,20),Vector2(-22,29),Vector2(-29,23)]),Color("#748e83"))
 	draw_arc(Vector2(16,-19),8,0,TAU,18,Color("#667b58"),2.6,true)
+
+func tomato_art(p: Vector2,factor: float) -> void:
+	var radius := (10.0+crop_pattern%4)*factor
+	draw_circle(p+Vector2(2,3)*factor,radius,tint.darkened(0.38))
+	for side: float in [-1.0,1.0]:
+		draw_circle(p+Vector2(side*radius*0.36,0),radius*0.83,tint)
+	draw_circle(p+Vector2(-radius*0.40,-radius*0.40),radius*0.23,tint.lightened(0.40))
+	draw_line(p-Vector2(0,radius*0.54),p-Vector2(0,radius*1.05),Color("#517c50"),2.0*factor,true)
+	draw_colored_polygon(PackedVector2Array([p-Vector2(0,radius*0.79),p+Vector2(-radius*0.57,-radius*0.60),p-Vector2(0,radius*0.34),p+Vector2(radius*0.56,-radius*0.64)]),Color("#628c52"))
+	if variant=="glass_tomato": draw_arc(p,radius*1.1,0,TAU,22,Color("#d5e4f4"),factor,true)
+
+func town_art() -> void:
+	var night := variant=="night"
+	draw_rect(Rect2(-234,-64,468,132),Color("#9eafbe") if night else Color("#dce5c5"))
+	draw_circle(Vector2(157,-40),19,Color("#eee3ba") if night else Color("#f2c976"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-234,10),Vector2(-132,-21),Vector2(-14,8),Vector2(90,-14),Vector2(234,12),Vector2(234,68),Vector2(-234,68)]),Color("#687c76") if night else Color("#a1ad81"))
+	for index: int in range(5):
+		building(Vector2(-174+87*index,7+15*(index%2)),index)
+	draw_line(Vector2(-230,53),Vector2(230,53),Color("#d2b894"),8,true)
+	for index: int in range(4):
+		var p:=Vector2(-205+132*index,48)
+		draw_line(p,p-Vector2(0,21),Color("#5c675d"),2,true)
+		draw_circle(p-Vector2(0,22),4,Color("#efcc7a"))
+
+func building(p: Vector2,index: int) -> void:
+	var roof: Array[Color]=[Color("#ae694f"),Color("#657b78"),Color("#a98258"),Color("#946d7d"),Color("#5e8868")]
+	draw_rect(Rect2(p+Vector2(-22,-10),Vector2(44,38)),Color("#e3c9a1"))
+	draw_colored_polygon(PackedVector2Array([p+Vector2(-25,-8),p+Vector2(-1,-32),p+Vector2(25,-8)]),roof[index%roof.size()])
+	draw_rect(Rect2(p+Vector2(-5,11),Vector2(11,17)),Color("#84654f"))
+	for side: float in [-14.0,10.0]: draw_rect(Rect2(p+Vector2(side,0),Vector2(6,8)),Color("#f8e9b7"))
+
+func decor(id: String,p: Vector2) -> void:
+	match id:
+		"flowers":
+			for i: int in range(4):
+				var stem:=p+Vector2((i-1.5)*7,7)
+				draw_line(stem,stem-Vector2(0,12),Color("#648953"),2,true)
+				draw_circle(stem-Vector2(0,12),3.7,Color("#e1a1a5") if i%2==0 else Color("#f3cf85"))
+		"bench":
+			draw_line(p-Vector2(14,4),p+Vector2(14,-4),Color("#896a52"),3,true)
+			draw_line(p-Vector2(14,-4),p+Vector2(14,4),Color("#c59264"),3,true)
+			for x: float in [-10.0,10.0]: draw_line(p+Vector2(x,4),p+Vector2(x,12),Color("#775c49"),2,true)
+		"lamp":
+			draw_line(p+Vector2(0,8),p-Vector2(0,16),Color("#60675b"),2,true)
+			draw_circle(p-Vector2(0,16),6,Color("#edc976"))
+		"stone":
+			draw_colored_polygon(PackedVector2Array([p+Vector2(-9,9),p+Vector2(-8,-7),p+Vector2(4,-10),p+Vector2(11,9)]),Color("#b0b8ac"))
+			draw_line(p-Vector2(4,1),p+Vector2(5,-1),Color("#6b8277"),1.7,true)

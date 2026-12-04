@@ -42,13 +42,13 @@ func apply_loop(node: AudioStreamPlayer, id: String, amount: float) -> void:
 	if not node.playing and not paused: node.play()
 	node.stream_paused = paused
 
-func configure(options: Dictionary, farm: bool, weather: String) -> void:
+func configure(options: Dictionary, farm: bool, weather: String, area := 1, town := false) -> void:
 	settings = options
 	if music == null: return
 	var master := float(settings.get("master",0.8)) if settings.get("sound",true) else 0.0
 	apply_loop(music,"music",master*float(settings.get("music",0.45))*0.7)
-	var air := "rain" if weather == "moon" else "farm"
-	apply_loop(ambience,air if farm else "",master*float(settings.get("ambience",0.5))*0.7)
+	var air := "rain" if weather == "moon" else "town" if town else "tomato" if area==2 else "farm"
+	apply_loop(ambience,air if farm or town else "",master*float(settings.get("ambience",0.5))*0.7)
 	if master == 0.0:
 		for node: AudioStreamPlayer in channels:
 			node.stop()

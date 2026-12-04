@@ -164,10 +164,10 @@ func check_mobile_layout() -> void:
 	await process_frame
 	await process_frame
 	var nav: Control = screen.root.get_child(-1)
-	var buttons_fit: bool = nav.get_child_count() == 5 and nav.size.x <= screen.root.size.x
+	var buttons_fit: bool = nav.get_child_count() == 6 and nav.size.x <= screen.root.size.x
 	for target: Button in nav.get_children():
 		buttons_fit = buttons_fit and target.size.y >= 48 and target.size.x >= 48
-	check(buttons_fit, "All five touch targets fit on a tall portrait viewport")
+	check(buttons_fit, "All six touch targets fit on a tall portrait viewport")
 	viewport.queue_free()
 	await process_frame
 

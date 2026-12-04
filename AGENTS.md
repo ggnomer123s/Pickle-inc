@@ -5,7 +5,10 @@ persistence, and UI separate. Store prices and content in the catalog. Keep Russ
 and English strings in sync. Preserve save compatibility and guard inventory and
 currency transactions. Never add signing credentials or generated exports to Git.
 Read GAME_DESIGN.md for the target design and ROADMAP.md for implemented scope.
-Run the headless import and integration suite before marking a phase complete.
+Run a headless import and both suites, `tests/game_test.gd` and
+`tests/beyond_test.gd`, before marking a phase complete. Keep save migration,
+public package ID, signing compatibility and the owner feature gate intact.
+Use `BEYOND_THE_GARDEN.md` and `ROADMAP.md` to continue the staged expansion.
 
 ## GitHub updates
 
